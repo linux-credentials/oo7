@@ -80,8 +80,26 @@ impl PendingMigration {
         }
     }
 
-    /// Attempt to migrate this keyring with the provided secret
+    /// Attempt migration with each secret in order, or without one if empty.
     pub async fn migrate(
+        &self,
+        data_dir: &PathBuf,
+        secrets: &[Secret],
+    ) -> Result<UnlockedKeyring, Error> {
+        let mut secret_candidates = secrets.iter();
+        let mut result = self
+            .migrate_with_secret(data_dir, secret_candidates.next())
+            .await;
+        for secret in secret_candidates {
+            if result.is_ok() {
+                break;
+            }
+            result = self.migrate_with_secret(data_dir, Some(secret)).await;
+        }
+        result
+    }
+
+    async fn migrate_with_secret(
         &self,
         data_dir: &PathBuf,
         secret: Option<&Secret>,

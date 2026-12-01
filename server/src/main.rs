@@ -168,7 +168,7 @@ async fn inner_main(args: Args) -> Result<(), Error> {
     #[cfg(target_os = "linux")]
     capability::drop_unnecessary_capabilities()?;
 
-    let secret = if args.login {
+    let login_secret = if args.login {
         let mut stdin = std::io::stdin().lock();
         if stdin.is_terminal() {
             let password = rpassword::prompt_password("Enter the login password: ")?;
@@ -187,15 +187,17 @@ async fn inner_main(args: Args) -> Result<(), Error> {
             }
         }
     } else {
-        match read_secret_from_login_helper().await {
-            Some(secret) => Some(secret),
-            None => read_secret_from_credentials_directory().await,
-        }
+        read_secret_from_login_helper().await
     };
+    let systemd_cred_secret = read_secret_from_credentials_directory().await;
+    let secrets = [login_secret, systemd_cred_secret]
+        .into_iter()
+        .flatten()
+        .collect();
 
     tracing::info!("Starting {BINARY_NAME}");
 
-    let connection = match Service::run(secret, args.replace).await {
+    let connection = match Service::run(secrets, args.replace).await {
         Ok(connection) => connection,
         Err(Error::File(oo7::file::Error::IncorrectSecret)) if !args.login => {
             tracing::warn!("Failed to unlock session keyring: credential contains wrong password");

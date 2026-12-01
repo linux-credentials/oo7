@@ -28,10 +28,10 @@ fn capitalize(name: &str) -> String {
     }
 }
 
-/// Discover existing keyrings in the data directory
+/// Discover keyrings, trying the supplied secrets in order before registration.
 pub(crate) async fn discover_keyrings(
     data_dir: &PathBuf,
-    secret: Option<Secret>,
+    secrets: &[Secret],
 ) -> Result<Vec<LoadedKeyring>, Error> {
     let mut discovered = Vec::new();
 
@@ -54,7 +54,7 @@ pub(crate) async fn discover_keyrings(
                     tracing::debug!("Found v1 keyring: {name}");
 
                     // Try to load the keyring
-                    match load_keyring(data_dir, &path, name, secret.as_ref()).await {
+                    match load_keyring(data_dir, &path, name, secrets).await {
                         Ok(loaded) => discovered.push(loaded),
                         Err(e) => tracing::warn!("Failed to load keyring {:?}: {}", path, e),
                     }
@@ -83,7 +83,7 @@ pub(crate) async fn discover_keyrings(
                     tracing::debug!("Found v0 keyring: {name}");
 
                     // Try to load the keyring
-                    match load_keyring(data_dir, &path, name, secret.as_ref()).await {
+                    match load_keyring(data_dir, &path, name, secrets).await {
                         Ok(loaded) => discovered.push(loaded),
                         Err(e) => tracing::warn!("Failed to load keyring {:?}: {}", path, e),
                     }
@@ -94,7 +94,7 @@ pub(crate) async fn discover_keyrings(
 
     // Discover KWallet keyrings for migration
     #[cfg(feature = "kwallet_migration")]
-    discover_kwallet_keyrings(data_dir, secret.as_ref(), &mut discovered).await;
+    discover_kwallet_keyrings(data_dir, secrets, &mut discovered).await;
 
     let pending_count = discovered
         .iter()
@@ -118,7 +118,7 @@ async fn load_keyring(
     data_dir: &PathBuf,
     path: &std::path::Path,
     name: &str,
-    secret: Option<&Secret>,
+    secrets: &[Secret],
 ) -> Result<LoadedKeyring, Error> {
     let alias = if name.eq_ignore_ascii_case(LOGIN_ALIAS) {
         oo7::dbus::Service::DEFAULT_COLLECTION.to_owned()
@@ -133,26 +133,24 @@ async fn load_keyring(
     let (keyring, pending_migration) = match LockedKeyring::load(path).await {
         Ok(locked_keyring) => {
             // Successfully loaded as v1 keyring
-            if let Some(secret) = secret {
-                match locked_keyring.unlock(secret.clone()).await {
+            let mut keyring = None;
+            for secret in secrets {
+                match locked_keyring.try_unlock(secret.clone()).await {
                     Ok(unlocked) => {
                         tracing::info!("Unlocked keyring '{}' from {:?}", name, path);
-                        (Keyring::Unlocked(unlocked), None)
+                        keyring = Some(Keyring::Unlocked(unlocked));
+                        break;
                     }
                     Err(e) => {
-                        tracing::warn!(
-                            "Failed to unlock keyring '{}' with provided secret: {}. Keeping it locked.",
+                        tracing::debug!(
+                            "Failed to unlock keyring '{}' with provided secret: {}",
                             name,
                             e
                         );
-                        // Reload as locked since unlock consumed it
-                        (Keyring::Locked(LockedKeyring::load(path).await?), None)
                     }
                 }
-            } else {
-                tracing::debug!("No secret provided, keeping keyring '{}' locked", name);
-                (Keyring::Locked(locked_keyring), None)
             }
+            (keyring.unwrap_or(Keyring::Locked(locked_keyring)), None)
         }
         Err(oo7::file::Error::VersionMismatch(Some(version))) if version.first() == Some(&0) =>
         // v0 is the legacy version
@@ -171,7 +169,7 @@ async fn load_keyring(
             };
 
             tracing::debug!("Attempting immediate migration of v0 keyring '{name}'",);
-            match migration.migrate(data_dir, secret).await {
+            match migration.migrate(data_dir, secrets).await {
                 Ok(unlocked) => {
                     tracing::info!("Successfully migrated v0 keyring '{name}' to v1",);
                     (Keyring::Unlocked(unlocked), None)
@@ -201,7 +199,7 @@ async fn load_keyring(
                 alias: alias.clone(),
             };
             (
-                Keyring::Unlocked(migration.migrate(data_dir, secret).await?),
+                Keyring::Unlocked(migration.migrate(data_dir, secrets).await?),
                 None,
             )
         }
@@ -223,7 +221,7 @@ async fn load_keyring(
 #[cfg(feature = "kwallet_migration")]
 async fn discover_kwallet_keyrings(
     data_dir: &PathBuf,
-    secret: Option<&Secret>,
+    secrets: &[Secret],
     discovered: &mut Vec<LoadedKeyring>,
 ) {
     let kwallet_dir = data_dir.join("kwalletd");
@@ -270,9 +268,9 @@ async fn discover_kwallet_keyrings(
             alias: alias.clone(),
         };
 
-        if let Some(secret) = secret {
+        if !secrets.is_empty() {
             tracing::debug!("Attempting immediate migration of KWallet keyring '{name}'",);
-            match migration.migrate(data_dir, Some(secret)).await {
+            match migration.migrate(data_dir, secrets).await {
                 Ok(unlocked) => {
                     tracing::info!("Successfully migrated KWallet keyring '{name}' to oo7",);
                     discovered.push(LoadedKeyring {

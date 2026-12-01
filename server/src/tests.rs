@@ -293,7 +293,7 @@ impl TestServiceSetup {
         let (service, server_conn, client_conn, temp_dir) =
             Self::uninitialized_service(data_dir, pam_socket).await?;
 
-        let discovered = service.discover_keyrings(secret.clone()).await?;
+        let discovered = service.discover_keyrings(secret.as_slice()).await?;
         service
             .initialize(server_conn, discovered, secret.clone(), false)
             .await?;

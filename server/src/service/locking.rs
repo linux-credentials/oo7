@@ -133,7 +133,7 @@ impl Service {
 
         let name = migration.name().to_owned();
         tracing::debug!("Attempting migration for '{name}' during unlock");
-        match migration.migrate(&self.data_dir, secret.as_ref()).await {
+        match migration.migrate(&self.data_dir, secret.as_slice()).await {
             Ok(unlocked) => {
                 tracing::info!("Successfully migrated '{name}' during unlock");
 
@@ -243,7 +243,10 @@ impl Service {
             let name = migration.name();
             tracing::debug!("Attempting to migrate pending keyring: {name}");
 
-            match migration.migrate(&self.data_dir, Some(secret)).await {
+            match migration
+                .migrate(&self.data_dir, std::slice::from_ref(secret))
+                .await
+            {
                 Ok(unlocked) => {
                     // Look for the placeholder collection that was registered
                     // at startup.
