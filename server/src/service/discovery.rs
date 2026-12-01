@@ -174,30 +174,16 @@ async fn load_keyring(
             match migration.migrate(data_dir, secret).await {
                 Ok(unlocked) => {
                     tracing::info!("Successfully migrated v0 keyring '{name}' to v1",);
-                    return Ok(LoadedKeyring {
-                        name: name.to_owned(),
-                        label,
-                        alias,
-                        keyring: Keyring::Unlocked(unlocked),
-                        pending_migration: None,
-                    });
+                    (Keyring::Unlocked(unlocked), None)
                 }
                 Err(e) => {
                     tracing::warn!(
                         "Failed to migrate v0 keyring '{name}': {e}. Creating locked placeholder collection.",
                     );
+                    let locked = LockedKeyring::open_at(data_dir, name).await?;
+                    (Keyring::Locked(locked), Some(migration))
                 }
             }
-
-            // Migration failed - create locked placeholder and register for
-            // pending migration
-            tracing::debug!(
-                "Creating locked placeholder for v0 keyring '{}', will migrate on unlock",
-                name
-            );
-
-            let locked = LockedKeyring::open_at(data_dir, name).await?;
-            (Keyring::Locked(locked), Some(migration))
         }
         // Plain legacy keyrings, written by gnome-keyring for an empty
         // password, don't have the binary file header. Their migration
