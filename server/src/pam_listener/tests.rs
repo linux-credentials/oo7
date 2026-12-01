@@ -522,7 +522,7 @@ async fn pam_secret_before_initialization_is_replayed() -> Result<(), Box<dyn st
     send_pam_message(&socket_path, &message).await?;
 
     // Initialize like Service::run does, then replay the buffered secret
-    let discovered = server.discover_keyrings(None).await?;
+    let discovered = server.discover_keyrings(&[]).await?;
     server
         .initialize(server_conn, discovered, None, false)
         .await?;

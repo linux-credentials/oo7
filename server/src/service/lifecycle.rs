@@ -17,7 +17,7 @@ use crate::{collection::Collection, error::Error, prompt::Prompt};
 
 impl Service {
     pub async fn run(
-        secret: Option<Secret>,
+        secrets: Vec<Secret>,
         request_replacement: bool,
     ) -> Result<zbus::Connection, Error> {
         // Compute data directory from environment variables
@@ -73,11 +73,16 @@ impl Service {
             .await?;
 
         // Discover existing keyrings
-        let discovered_keyrings = service.discover_keyrings(secret.clone()).await?;
+        let discovered_keyrings = service.discover_keyrings(&secrets).await?;
 
         let connection_clone = connection.clone();
         service
-            .initialize(connection, discovered_keyrings, secret, true)
+            .initialize(
+                connection,
+                discovered_keyrings,
+                secrets.first().cloned(),
+                true,
+            )
             .await?;
 
         let mut flags = RequestNameFlags::ALLOW_REPLACEMENT | RequestNameFlags::DO_NOT_QUEUE;
@@ -152,9 +157,9 @@ impl Service {
 
     pub(crate) async fn discover_keyrings(
         &self,
-        secret: Option<Secret>,
+        secrets: &[Secret],
     ) -> Result<Vec<discovery::LoadedKeyring>, Error> {
-        let mut loaded = discovery::discover_keyrings(&self.data_dir, secret).await?;
+        let mut loaded = discovery::discover_keyrings(&self.data_dir, secrets).await?;
         let mut pending = self.pending_migrations.lock().await;
         for item in &mut loaded {
             if let Some(migration) = item.pending_migration.take() {

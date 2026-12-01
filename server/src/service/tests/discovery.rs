@@ -20,7 +20,7 @@ async fn discover_v1_keyrings() -> Result<(), Box<dyn std::error::Error>> {
     tokio::fs::create_dir_all(&v1_dir).await?;
 
     // Test 1: Empty directory
-    let discovered = service.discover_keyrings(None).await?;
+    let discovered = service.discover_keyrings(&[]).await?;
     assert!(
         discovered.is_empty(),
         "Should discover no keyrings in empty directory"
@@ -73,7 +73,7 @@ async fn discover_v1_keyrings() -> Result<(), Box<dyn std::error::Error>> {
     tokio::fs::create_dir(v1_dir.join("subdir")).await?;
 
     // Test 2: Discover without any password, all should be locked
-    let discovered = service.discover_keyrings(None).await?;
+    let discovered = service.discover_keyrings(&[]).await?;
     assert_eq!(discovered.len(), 3, "Should discover 3 keyrings");
     for dk in &discovered {
         assert!(
@@ -83,7 +83,9 @@ async fn discover_v1_keyrings() -> Result<(), Box<dyn std::error::Error>> {
     }
 
     // Test 3: Discover with one password, only that keyring should be unlocked
-    let discovered = service.discover_keyrings(Some(secret1.clone())).await?;
+    let discovered = service
+        .discover_keyrings(std::slice::from_ref(&secret1))
+        .await?;
     assert_eq!(discovered.len(), 3, "Should discover 3 keyrings");
 
     let work_keyring = discovered.iter().find(|dk| dk.label == "Work").unwrap();
@@ -121,6 +123,20 @@ async fn discover_v1_keyrings() -> Result<(), Box<dyn std::error::Error>> {
         labels.contains(&"Login"),
         "Should have Login with capital L"
     );
+
+    // Each keyring can use a different secret; unmatched keyrings stay locked.
+    let discovered = service.discover_keyrings(&[secret1, secret2]).await?;
+    for keyring in &discovered {
+        assert_eq!(keyring.keyring.is_locked(), keyring.label == "Login");
+    }
+
+    // A wrong first secret must not prevent the fallback from unlocking.
+    let discovered = service
+        .discover_keyrings(&[Secret::from("wrong-login"), secret3])
+        .await?;
+    for keyring in &discovered {
+        assert_eq!(keyring.keyring.is_locked(), keyring.label != "Login");
+    }
 
     Ok(())
 }
@@ -664,7 +680,7 @@ async fn discover_v0_keyrings() -> Result<(), Box<dyn std::error::Error>> {
     v1_keyring.write().await?;
 
     // Test 1: Discover without secret, v0 marked for migration, v1 locked
-    let discovered = service.discover_keyrings(None).await?;
+    let discovered = service.discover_keyrings(&[]).await?;
     assert_eq!(
         discovered.len(),
         2,
@@ -676,9 +692,12 @@ async fn discover_v0_keyrings() -> Result<(), Box<dyn std::error::Error>> {
     assert!(pending.contains_key("legacy"));
     drop(pending);
 
-    // Test 2: Discover with v0 secret, v0 migrated, v1 locked
+    // Test 2: A wrong login secret must not prevent migration with the
+    // fallback
     service.pending_migrations.lock().await.clear();
-    let discovered = service.discover_keyrings(Some(v0_secret.clone())).await?;
+    let discovered = service
+        .discover_keyrings(&[Secret::from("wrong-login"), v0_secret.clone()])
+        .await?;
     assert_eq!(discovered.len(), 2, "Should discover both keyrings");
 
     let legacy = discovered.iter().find(|dk| dk.label == "Legacy").unwrap();
@@ -705,7 +724,7 @@ async fn discover_v0_keyrings() -> Result<(), Box<dyn std::error::Error>> {
     tokio::fs::copy(&fixture_path, &v0_path).await?;
 
     let wrong_secret = Secret::from("wrong-password");
-    let discovered = service.discover_keyrings(Some(wrong_secret)).await?;
+    let discovered = service.discover_keyrings(&[wrong_secret]).await?;
     assert_eq!(
         discovered.len(),
         2,
@@ -738,7 +757,7 @@ async fn discover_plain_v0_keyrings() -> Result<(), Box<dyn std::error::Error>> 
     tokio::fs::write(keyrings_dir.join("junk.keyring"), b"junk").await?;
 
     // Plain keyrings are migrated even without a secret
-    let discovered = service.discover_keyrings(None).await?;
+    let discovered = service.discover_keyrings(&[]).await?;
     assert_eq!(discovered.len(), 1, "Only the plain keyring is discovered");
 
     assert_eq!(discovered[0].label, "Plain");
@@ -770,7 +789,9 @@ async fn migrate_v0_items_without_schema() -> Result<(), Box<dyn std::error::Err
     tokio::fs::copy(&fixture_path, keyrings_dir.join("login.keyring")).await?;
 
     let secret = Secret::from("test");
-    service.discover_keyrings(Some(secret.clone())).await?;
+    service
+        .discover_keyrings(std::slice::from_ref(&secret))
+        .await?;
 
     let keyring = UnlockedKeyring::open_at(temp_dir.path(), "login", Some(secret)).await?;
     let items = keyring.items().await?;
@@ -827,7 +848,7 @@ async fn discover_kwallet_keyrings() -> Result<(), Box<dyn std::error::Error>> {
     v1_keyring.write().await?;
 
     // Test 1: Discover without secret, KWallet marked for migration, v1 locked
-    let discovered = service.discover_keyrings(None).await?;
+    let discovered = service.discover_keyrings(&[]).await?;
     assert_eq!(
         discovered.len(),
         2,
@@ -839,10 +860,11 @@ async fn discover_kwallet_keyrings() -> Result<(), Box<dyn std::error::Error>> {
     assert!(pending.contains_key("kdewallet"));
     drop(pending);
 
-    // Test 2: Discover with KWallet secret, KWallet migrated, v1 locked
+    // Test 2: A wrong login secret must not prevent migration with the
+    // fallback
     service.pending_migrations.lock().await.clear();
     let discovered = service
-        .discover_keyrings(Some(kwallet_secret.clone()))
+        .discover_keyrings(&[Secret::from("wrong-login"), kwallet_secret.clone()])
         .await?;
     assert_eq!(discovered.len(), 2, "Should discover both keyrings");
 
@@ -888,7 +910,7 @@ async fn discover_kwallet_keyrings() -> Result<(), Box<dyn std::error::Error>> {
     tokio::fs::copy(&salt_fixture, &salt_path).await?;
 
     let wrong_secret = Secret::from("wrong-password");
-    let discovered = service.discover_keyrings(Some(wrong_secret)).await?;
+    let discovered = service.discover_keyrings(&[wrong_secret]).await?;
     assert_eq!(
         discovered.len(),
         2,
