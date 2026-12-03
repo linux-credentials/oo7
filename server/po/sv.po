@@ -7,8 +7,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: oo7 main\n"
 "Report-Msgid-Bugs-To: https://github.com/linux-credentials/oo7/issues\n"
-"POT-Creation-Date: 2026-07-15 15:38+0000\n"
-"PO-Revision-Date: 2026-08-12 02:06+0200\n"
+"POT-Creation-Date: 2026-11-24 09:16+0000\n"
+"PO-Revision-Date: 2026-12-03 01:43+0100\n"
 "Last-Translator: Anders Jonsson <anders.jonsson@norsjovallen.se>\n"
 "Language-Team: Swedish <tp-sv@listor.tp-sv.se>\n"
 "Language: sv\n"
@@ -16,18 +16,41 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
-"X-Generator: Poedit 3.9\n"
+"X-Generator: Poedit 3.10\n"
 
-#: ../src/gnome/prompter.rs:151
+#: ../src/gnome/prompter.rs:158 ../src/gnome/prompter.rs:183
 msgid "Change Keyring Password"
 msgstr "Ändra lösenord för nyckelring"
 
-#: ../src/gnome/prompter.rs:152
+#: ../src/gnome/prompter.rs:160
+#, rust-format
+msgid "Enter the old password for the “{}” keyring"
+msgstr "Ange det gamla lösenordet för nyckelringen ”{}”"
+
+#: ../src/gnome/prompter.rs:165
+#, rust-format
+msgid ""
+"An application wants to change the password for the “{}” keyring. Enter the "
+"old password for it."
+msgstr ""
+"Ett program vill ändra lösenordet för nyckelringen ”{}”. Ange det gamla "
+"lösenordet för den."
+
+#: ../src/gnome/prompter.rs:176 ../src/gnome/prompter.rs:201
+msgid "Continue"
+msgstr "Fortsätt"
+
+#: ../src/gnome/prompter.rs:177 ../src/gnome/prompter.rs:202
+#: ../src/gnome/prompter.rs:228 ../src/gnome/prompter.rs:250
+msgid "Cancel"
+msgstr "Avbryt"
+
+#: ../src/gnome/prompter.rs:185
 #, rust-format
 msgid "Choose a new password for the “{}” keyring"
 msgstr "Välj ett nytt lösenord för nyckelringen ”{}”"
 
-#: ../src/gnome/prompter.rs:155 ../src/prompt/mod.rs:396
+#: ../src/gnome/prompter.rs:190 ../src/prompt/mod.rs:456
 #, rust-format
 msgid ""
 "An application wants to change the password for the “{}” keyring. Choose the "
@@ -36,53 +59,48 @@ msgstr ""
 "Ett program vill ändra lösenordet för nyckelringen ”{}”. Välj det nya "
 "lösenord som du vill använda för den."
 
-#: ../src/gnome/prompter.rs:160
+#: ../src/gnome/prompter.rs:195
 msgid "This operation cannot be reverted"
 msgstr "Denna åtgärd kan inte återställas"
 
-#: ../src/gnome/prompter.rs:166
-msgid "Continue"
-msgstr "Fortsätt"
-
-#: ../src/gnome/prompter.rs:167 ../src/gnome/prompter.rs:193
-#: ../src/gnome/prompter.rs:215
-msgid "Cancel"
-msgstr "Avbryt"
-
-#: ../src/gnome/prompter.rs:177
+#: ../src/gnome/prompter.rs:212
 msgid "Unlock Keyring"
 msgstr "Lås upp nyckelring"
 
-#: ../src/gnome/prompter.rs:178
+#: ../src/gnome/prompter.rs:213
 msgid "Authentication required"
 msgstr "Autentisering krävs"
 
-#: ../src/gnome/prompter.rs:181 ../src/prompt/mod.rs:386
+#: ../src/gnome/prompter.rs:216 ../src/prompt/mod.rs:446
 #, rust-format
 msgid "An application wants access to the keyring “{}”, but it is locked"
 msgstr "Ett program vill komma åt nyckelringen ”{}”, men den är låst"
 
-#: ../src/gnome/prompter.rs:192
+#: ../src/gnome/prompter.rs:227
 msgid "Unlock"
 msgstr "Lås upp"
 
-#: ../src/gnome/prompter.rs:199
+#: ../src/gnome/prompter.rs:234
 msgid "New Keyring Password"
 msgstr "Lösenord för ny nyckelring"
 
-#: ../src/gnome/prompter.rs:200
+#: ../src/gnome/prompter.rs:235
 msgid "Choose password for new keyring"
 msgstr "Välj lösenord för ny nyckelring"
 
-#: ../src/gnome/prompter.rs:203 ../src/prompt/mod.rs:391
+#: ../src/gnome/prompter.rs:238 ../src/prompt/mod.rs:451
 #, rust-format
 msgid ""
 "An application wants to create a new keyring called “{}”. Choose the "
 "password you want to use for it."
 msgstr ""
-"Ett okänt program vill skapa en ny nyckelring med namnet ”{}”. Välj det "
-"lösenord som du vill använda för den."
+"Ett program vill skapa en ny nyckelring med namnet ”{}”. Välj det lösenord "
+"som du vill använda för den."
 
-#: ../src/gnome/prompter.rs:214
+#: ../src/gnome/prompter.rs:249
 msgid "Create"
 msgstr "Skapa"
+
+#: ../src/gnome/prompter.rs:539
+msgid "The original password was incorrect"
+msgstr "Det ursprungliga lösenordet var felaktigt"
