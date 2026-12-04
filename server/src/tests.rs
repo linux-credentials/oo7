@@ -445,6 +445,30 @@ impl TestServiceSetup {
         Ok(())
     }
 
+    /// Helper to request the unlock of a collection
+    ///
+    /// Calls the server-side Unlock method directly, with the header of a
+    /// method call that has no sender.
+    pub(crate) async fn request_unlock(
+        &self,
+        collection: &dbus::api::Collection,
+    ) -> Result<
+        (
+            Vec<zbus::wire::OwnedObjectPath>,
+            zbus::wire::OwnedObjectPath,
+        ),
+        Box<dyn std::error::Error>,
+    > {
+        let msg = zbus::Message::method_call("/org/freedesktop/secrets", "Unlock").build(&())?;
+        Ok(self
+            .server
+            .unlock(
+                vec![collection.inner().path().to_owned().into()],
+                msg.header(),
+            )
+            .await?)
+    }
+
     /// Helper to lock an item
     ///
     /// Gets the server-side collection and item, then locks the item.
