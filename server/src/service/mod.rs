@@ -621,11 +621,8 @@ impl Service {
     }
 
     pub async fn peer_display_name(&self, sender: &UniqueName<'_>) -> String {
-        match self.session_from_sender(sender).await {
-            Some(session) => match session.peer_info() {
-                Some(info) => format!("{sender} ({info})"),
-                None => sender.to_string(),
-            },
+        match self.peer_info(sender).await {
+            Some(info) => format!("{sender} ({info})"),
             None => sender.to_string(),
         }
     }
