@@ -11,10 +11,7 @@ async fn prompt_not_found_error() -> Result<(), Box<dyn std::error::Error>> {
     setup.lock_collection(&setup.collections[0]).await?;
 
     // Create a prompt using server API
-    let (_unlocked, prompt_path) = setup
-        .server
-        .unlock(vec![setup.collections[0].inner().path().to_owned().into()])
-        .await?;
+    let (_unlocked, prompt_path) = setup.request_unlock(&setup.collections[0]).await?;
 
     assert!(!prompt_path.is_empty(), "Should have a prompt path");
 
@@ -65,10 +62,7 @@ async fn dismiss_prompt_cleanup() -> Result<(), Box<dyn std::error::Error>> {
     setup.lock_collection(&setup.collections[0]).await?;
 
     // Get a prompt path by calling unlock
-    let (_unlocked, prompt_path) = setup
-        .server
-        .unlock(vec![setup.collections[0].inner().path().to_owned().into()])
-        .await?;
+    let (_unlocked, prompt_path) = setup.request_unlock(&setup.collections[0]).await?;
 
     assert!(!prompt_path.is_empty(), "Should have a prompt path");
 
@@ -229,10 +223,7 @@ async fn dismiss_prompt_cleanup_plasma() -> Result<(), Box<dyn std::error::Error
 
     setup.lock_collection(&setup.collections[0]).await?;
 
-    let (_unlocked, prompt_path) = setup
-        .server
-        .unlock(vec![setup.collections[0].inner().path().to_owned().into()])
-        .await?;
+    let (_unlocked, prompt_path) = setup.request_unlock(&setup.collections[0]).await?;
     assert!(!prompt_path.is_empty(), "Should have a prompt path");
 
     // Dismissing the prompt tells the plasma prompter to close its
@@ -260,10 +251,7 @@ async fn plasma_prompter_callback_dismissed() -> Result<(), Box<dyn std::error::
 
     setup.lock_collection(&setup.collections[0]).await?;
 
-    let (_unlocked, prompt_path) = setup
-        .server
-        .unlock(vec![setup.collections[0].inner().path().to_owned().into()])
-        .await?;
+    let (_unlocked, prompt_path) = setup.request_unlock(&setup.collections[0]).await?;
     assert!(!prompt_path.is_empty(), "Should have a prompt path");
     assert!(setup.server.prompt(&prompt_path).await.is_some());
 
@@ -400,10 +388,7 @@ async fn prompter_disconnect_dismisses_prompts(
 
     setup.lock_collection(&setup.collections[0]).await?;
 
-    let (_unlocked, prompt_path) = setup
-        .server
-        .unlock(vec![setup.collections[0].inner().path().to_owned().into()])
-        .await?;
+    let (_unlocked, prompt_path) = setup.request_unlock(&setup.collections[0]).await?;
     assert!(!prompt_path.is_empty(), "Should have a prompt path");
 
     // The proxy's receive_completed would call Prompt() on the removed
@@ -467,10 +452,7 @@ async fn non_prompter_name_release_keeps_prompts() -> Result<(), Box<dyn std::er
 
     setup.lock_collection(&setup.collections[0]).await?;
 
-    let (_unlocked, prompt_path) = setup
-        .server
-        .unlock(vec![setup.collections[0].inner().path().to_owned().into()])
-        .await?;
+    let (_unlocked, prompt_path) = setup.request_unlock(&setup.collections[0]).await?;
     assert!(!prompt_path.is_empty(), "Should have a prompt path");
 
     let old_owner = zbus::names::UniqueName::from_str_unchecked(":1.42");

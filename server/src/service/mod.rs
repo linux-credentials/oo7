@@ -242,8 +242,17 @@ impl Service {
     pub async fn unlock(
         &self,
         objects: Vec<OwnedObjectPath>,
+        #[zbus(header)] header: zbus::message::Header<'_>,
     ) -> Result<(Vec<OwnedObjectPath>, OwnedObjectPath), ServiceError> {
-        tracing::info!("Unlock requested for {} objects.", objects.len());
+        let caller = if let Some(sender) = header.sender() {
+            self.peer_display_name(sender).await
+        } else {
+            "unknown".to_string()
+        };
+        tracing::info!(
+            "Unlock requested by {caller} for {} objects.",
+            objects.len()
+        );
         let (unlocked, not_unlocked) = self.set_locked(false, &objects).await?;
         if !not_unlocked.is_empty() {
             // Hold the lock across both the lookup and the registration so
