@@ -76,11 +76,7 @@ unsafe fn get_auth_token_internal(
     let password_cstr = unsafe { CStr::from_ptr(authtok_ptr as *const c_char) };
     let password_bytes = password_cstr.to_bytes().to_vec();
 
-    tracing::debug!(
-        "Captured {} of length {} bytes",
-        item_name,
-        password_bytes.len()
-    );
+    tracing::debug!("Captured {}", item_name);
 
     Ok(Zeroizing::new(password_bytes))
 }
@@ -124,7 +120,10 @@ pub unsafe extern "C" fn pam_sm_authenticate(
     // Initialize journald logging for PAM module
     // PAM modules should log to journald/syslog, not stdout/stderr
     if let Ok(layer) = tracing_journald::layer() {
-        use tracing_subscriber::layer::SubscriberExt;
+        use tracing_subscriber::layer::{Layer, SubscriberExt};
+        // Debug messages trace the authentication token's handling: keep
+        // them out of the journal.
+        let layer = layer.with_filter(tracing_subscriber::filter::LevelFilter::INFO);
         let subscriber = tracing_subscriber::registry().with(layer);
         let _ = tracing::subscriber::set_global_default(subscriber);
     }
@@ -152,10 +151,7 @@ pub unsafe extern "C" fn pam_sm_authenticate(
         return PAM_SUCCESS;
     }
 
-    tracing::info!(
-        "Captured authentication token of length {} bytes, stashing for session",
-        password.len()
-    );
+    tracing::debug!("Captured the authentication token, stashing it for the session");
 
     // Stash the password for later use in pam_sm_open_session
     let boxed_password = Box::new(password.clone());
@@ -179,7 +175,7 @@ pub unsafe extern "C" fn pam_sm_authenticate(
         return PAM_AUTHTOK_RECOVER_ERR;
     }
 
-    tracing::info!("Stashed password to try later in open session");
+    tracing::debug!("Stashed the authentication token for the session");
     PAM_SUCCESS
 }
 
@@ -217,7 +213,10 @@ pub unsafe extern "C" fn pam_sm_open_session(
     // Initialize journald logging for PAM module
     // PAM modules should log to journald/syslog, not stdout/stderr
     if let Ok(layer) = tracing_journald::layer() {
-        use tracing_subscriber::layer::SubscriberExt;
+        use tracing_subscriber::layer::{Layer, SubscriberExt};
+        // Debug messages trace the authentication token's handling: keep
+        // them out of the journal.
+        let layer = layer.with_filter(tracing_subscriber::filter::LevelFilter::INFO);
         let subscriber = tracing_subscriber::registry().with(layer);
         let _ = tracing::subscriber::set_global_default(subscriber);
     }
@@ -253,10 +252,7 @@ pub unsafe extern "C" fn pam_sm_open_session(
         &Zeroizing::new(password_cstr.to_bytes().to_vec())
     } else {
         let password = unsafe { &*(password_ptr as *const Zeroizing<Vec<u8>>) };
-        tracing::debug!(
-            "Retrieved stashed password of length {} bytes",
-            password.len()
-        );
+        tracing::debug!("Retrieved the stashed authentication token");
         password
     };
 
@@ -316,7 +312,10 @@ pub unsafe extern "C" fn pam_sm_chauthtok(
     _argv: *mut *const c_char,
 ) -> c_int {
     if let Ok(layer) = tracing_journald::layer() {
-        use tracing_subscriber::layer::SubscriberExt;
+        use tracing_subscriber::layer::{Layer, SubscriberExt};
+        // Debug messages trace the authentication token's handling: keep
+        // them out of the journal.
+        let layer = layer.with_filter(tracing_subscriber::filter::LevelFilter::INFO);
         let subscriber = tracing_subscriber::registry().with(layer);
         let _ = tracing::subscriber::set_global_default(subscriber);
     }
@@ -372,12 +371,7 @@ pub unsafe extern "C" fn pam_sm_chauthtok(
             return PAM_SUCCESS;
         }
 
-        tracing::info!(
-            "Password change for user {}: old={} bytes, new={} bytes",
-            username,
-            old_password.len(),
-            new_password.len()
-        );
+        tracing::info!("Password change for user {}", username);
 
         let message = PamMessage::change_password(
             username.clone(),
