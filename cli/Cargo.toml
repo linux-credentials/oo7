@@ -35,3 +35,6 @@ openssl_crypto = [
     "oo7/openssl_crypto"
 ]
 kwallet_migration = ["dep:kwallet-parser"]
+
+[dev-dependencies]
+tempfile.workspace = true
