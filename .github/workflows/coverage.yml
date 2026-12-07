@@ -15,9 +15,7 @@ on:
       - 'coverage.sh'
       - '.github/workflows/coverage.yml'
 
-permissions:
-  contents: read
-  actions: read
+permissions: {}
 
 concurrency:
   group: coverage-${{ github.ref }}

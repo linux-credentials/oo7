@@ -1,6 +1,8 @@
 name: CI
 on: [pull_request]
 
+permissions: {}
+
 jobs:
   run:
     name: Spell Check with Typos
