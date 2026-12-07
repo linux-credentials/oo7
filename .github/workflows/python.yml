@@ -16,6 +16,8 @@ on:
   release:
     types: [published]
 
+permissions: {}
+
 jobs:
   test:
     name: Test Python ${{ matrix.python-version }}

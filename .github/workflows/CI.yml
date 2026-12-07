@@ -5,6 +5,8 @@ on:
 
 name: CI
 
+permissions: {}
+
 jobs:
   check:
     name: Check

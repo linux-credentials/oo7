@@ -5,8 +5,7 @@ on:
     workflows: ["Code Coverage"]
     types: [completed]
 
-permissions:
-  pull-requests: write
+permissions: {}
 
 jobs:
   comment:
