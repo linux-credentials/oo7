@@ -121,6 +121,45 @@ async fn unlock_after_dismiss_creates_new_prompt() -> Result<(), Box<dyn std::er
     Ok(())
 }
 
+#[tokio::test]
+async fn dismiss_completes_shared_prompt() -> Result<(), Box<dyn std::error::Error>> {
+    use tokio_stream::StreamExt;
+
+    let setup = TestServiceSetup::plain_session(true).await?;
+
+    setup.lock_collection(&setup.collections[0]).await?;
+
+    let (_unlocked, prompt_path) = setup.request_unlock(&setup.collections[0]).await?;
+    let (_unlocked, shared_path) = setup.request_unlock(&setup.collections[0]).await?;
+    assert_eq!(prompt_path, shared_path);
+
+    // One caller waits for the prompt to complete
+    let rule = zbus::MatchRule::builder()
+        .msg_type(zbus::message::Type::Signal)
+        .interface("org.freedesktop.Secret.Prompt")
+        .member("Completed")
+        .path(prompt_path)
+        .build()?;
+    let mut stream = zbus::MessageStream::for_match_rule(rule, &setup.client_conn, None).await?;
+
+    // while the other one dismisses it
+    let prompt = oo7::dbus::api::Prompt::new(&setup.client_conn, shared_path)
+        .await?
+        .expect("prompt should be accessible");
+    prompt.dismiss().await?;
+
+    let message = tokio::time::timeout(std::time::Duration::from_secs(1), stream.next())
+        .await
+        .expect("signal within timeout")
+        .expect("signal stream should not end")?;
+    let (dismissed, _) = message
+        .body()
+        .deserialize::<(bool, zbus::wire::OwnedVariant)>()?;
+    assert!(dismissed, "The completion should be a dismissal");
+
+    Ok(())
+}
+
 /// Mock of the terminal prompter the CLI registers
 #[derive(Clone, Default)]
 struct MockCliPrompter {
