@@ -23,6 +23,10 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
 
+    permissions:
+      pages: write # Required by `actions/deploy-pages` to deploy to Pages.
+      id-token: write # Required by `actions/deploy-pages` to verify the deployment originates from an appropriate source.
+
     steps:
       - name: Setup Pages
         uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
