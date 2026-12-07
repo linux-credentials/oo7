@@ -27,14 +27,7 @@ jobs:
           PROFILE: minimal
           TOOLCHAIN: nightly
           COMPONENTS: rustfmt
-      - uses: actions-rs/cargo@v1
-        with:
-          command: doc
-          args: >
-            -p oo7
-            --no-deps
-            --features unstable
-
+      - run: cargo doc -p oo7 --no-deps --features unstable
       - name: Fix permissions
         run: |
           chmod -c -R +rX "target/doc/" | while read line; do
