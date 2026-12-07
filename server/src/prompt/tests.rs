@@ -96,6 +96,31 @@ async fn dismiss_prompt_cleanup() -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
+#[tokio::test]
+async fn unlock_after_dismiss_creates_new_prompt() -> Result<(), Box<dyn std::error::Error>> {
+    let setup = TestServiceSetup::plain_session(true).await?;
+
+    setup.lock_collection(&setup.collections[0]).await?;
+
+    let (_unlocked, dismissed_path) = setup.request_unlock(&setup.collections[0]).await?;
+    let prompt = oo7::dbus::api::Prompt::new(&setup.client_conn, dismissed_path.clone())
+        .await?
+        .expect("prompt should be accessible");
+    prompt.dismiss().await?;
+
+    let (_unlocked, prompt_path) = setup.request_unlock(&setup.collections[0]).await?;
+    assert_ne!(
+        prompt_path, dismissed_path,
+        "A dismissed prompt should not be handed out again"
+    );
+    assert!(
+        setup.server.prompt(&prompt_path).await.is_some(),
+        "The new prompt should exist"
+    );
+
+    Ok(())
+}
+
 /// Mock of the terminal prompter the CLI registers
 #[derive(Clone, Default)]
 struct MockCliPrompter {

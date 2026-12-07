@@ -668,6 +668,16 @@ impl Service {
         self.prompts.lock().await.remove(path);
         // Also clean up pending collection if it exists
         self.pending_collections.lock().await.remove(path);
+        self.remove_pending_unlocks(path).await;
+    }
+
+    /// Stop handing out a prompt to the callers of Unlock, the next one gets a
+    /// new prompt
+    pub(crate) async fn remove_pending_unlocks(&self, prompt_path: &ObjectPath<'_>) {
+        self.pending_unlocks
+            .lock()
+            .await
+            .retain(|_, path| path.as_str() != prompt_path.as_str());
     }
 
     pub async fn register_prompt(&self, path: OwnedObjectPath, prompt: Prompt) {
