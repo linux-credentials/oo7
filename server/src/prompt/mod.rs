@@ -149,6 +149,8 @@ impl Prompt {
             .remove::<Self, _>(&self.path)
             .await?;
         self.service.remove_prompt(&self.path).await;
+        // Other callers of Unlock may be sharing this prompt
+        self.emit_dismissed().await;
 
         Ok(())
     }
