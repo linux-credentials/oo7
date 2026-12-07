@@ -3,7 +3,7 @@
 mod merge;
 
 use std::{
-    collections::HashMap,
+    collections::{BTreeMap, HashMap},
     fmt,
     io::{IsTerminal, Read, Write},
     path::PathBuf,
@@ -137,7 +137,7 @@ struct ItemOutput {
     #[serde(skip_serializing_if = "Option::is_none")]
     content_type: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    attributes: Option<HashMap<String, String>>,
+    attributes: Option<BTreeMap<String, String>>,
     is_locked: bool,
 }
 
@@ -186,6 +186,9 @@ impl ItemOutput {
         let content_type = attributes
             .as_mut()
             .and_then(|attrs| attrs.remove(oo7::CONTENT_TYPE_ATTRIBUTE));
+
+        // A BTreeMap keeps the output order stable across invocations.
+        let attributes = attributes.map(|attrs| attrs.into_iter().collect());
 
         Self {
             label: label.to_string(),
