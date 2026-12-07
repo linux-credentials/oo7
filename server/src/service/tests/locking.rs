@@ -481,6 +481,49 @@ async fn unlock_wrong_password_dismissed_impl(
     Ok(())
 }
 
+#[cfg(any(feature = "gnome_native_crypto", feature = "gnome_openssl_crypto"))]
+#[tokio::test]
+async fn unlock_after_prompter_dismissed_gnome() -> Result<(), Box<dyn std::error::Error>> {
+    unlock_after_prompter_dismissed_impl(PrompterType::GNOME).await
+}
+
+#[cfg(any(feature = "plasma_native_crypto", feature = "plasma_openssl_crypto"))]
+#[tokio::test]
+async fn unlock_after_prompter_dismissed_plasma() -> Result<(), Box<dyn std::error::Error>> {
+    unlock_after_prompter_dismissed_impl(PrompterType::Plasma).await
+}
+
+async fn unlock_after_prompter_dismissed_impl(
+    prompter_type: PrompterType,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let setup = TestServiceSetup::plain_session(true).await?;
+    setup.server.set_prompter_type(prompter_type).await;
+
+    let collection = &setup.collections[0];
+    setup.lock_collection(collection).await?;
+    let paths = [collection.inner().path().to_owned()];
+
+    // The user cancels the dialog
+    setup.set_password_accept(false).await;
+    let result = setup.service_api.unlock(&paths, None).await;
+    assert!(
+        matches!(result, Err(dbus::Error::Dismissed)),
+        "Expected Dismissed error, got: {result:?}"
+    );
+
+    // Asking again shows a new one
+    setup.set_password_accept(true).await;
+    tokio::time::timeout(
+        std::time::Duration::from_secs(5),
+        setup.service_api.unlock(&paths, None),
+    )
+    .await
+    .expect("the second prompt should complete")?;
+    assert!(!collection.is_locked().await?);
+
+    Ok(())
+}
+
 async fn concurrent_unlock_creates_single_prompt_impl(
     prompter_type: PrompterType,
 ) -> Result<(), Box<dyn std::error::Error>> {

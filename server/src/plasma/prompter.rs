@@ -263,6 +263,7 @@ impl PlasmaPrompterCallback {
     }
 
     async fn prompter_dismissed(&self, prompt_path: OwnedObjectPath) -> Result<(), ServiceError> {
+        self.service.remove_pending_unlocks(&prompt_path).await;
         let signal_emitter = self.service.signal_emitter(prompt_path)?;
         let result = wire::Variant::new::<Vec<OwnedObjectPath>>(vec![])
             .try_into_owned()

@@ -567,6 +567,7 @@ impl GNOMEPrompterCallback {
         let prompter = GNOMEPrompterProxy::new(&self.service.connection()).await?;
 
         tokio::spawn(async move { prompter.stop_prompting(&path).await });
+        self.service.remove_pending_unlocks(&prompt_path).await;
         let signal_emitter = self.service.signal_emitter(prompt_path)?;
         let result = wire::Variant::new::<Vec<OwnedObjectPath>>(vec![])
             .try_into_owned()
