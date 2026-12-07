@@ -20,12 +20,13 @@ jobs:
       DOCS_RS: 1
     steps:
       - uses: actions/checkout@v7
-      - uses: actions-rs/toolchain@v1
-        with:
-          profile: minimal
-          toolchain: nightly
-          override: true
-          components: rustfmt
+      - run: |
+          rustup install --profile ${PROFILE} -c ${COMPONENTS} ${TOOLCHAIN} && \
+          rustup override set ${TOOLCHAIN}
+        env:
+          PROFILE: minimal
+          TOOLCHAIN: nightly
+          COMPONENTS: rustfmt
       - uses: actions-rs/cargo@v1
         with:
           command: doc
