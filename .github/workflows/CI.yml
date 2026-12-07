@@ -158,9 +158,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: rustup install ${TOOLCHAIN} && rustup default ${TOOLCHAIN}
-        env:
-          TOOLCHAIN: stable
+      - uses: dtolnay/rust-toolchain@stable # zizmor: ignore[unpinned-uses,superfluous-actions] Needed here due to not being available in the Fedora container by default. Cannot be pinned correctly.
       - name: Install dependencies
         run: dnf install -y git meson gcc systemd pam-devel
       - name: Build (portal)
