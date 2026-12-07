@@ -169,7 +169,9 @@ jobs:
           mkdir -p coverage-comment
           echo "$PR_COVERAGE" > coverage-comment/pr-coverage.txt
           echo "$MAIN_COVERAGE" > coverage-comment/main-coverage.txt
-          echo "${{ github.event.pull_request.number }}" > coverage-comment/pr-number.txt
+          echo "${GH_PR_NUMBER}" > coverage-comment/pr-number.txt
+        env:
+          GH_PR_NUMBER: ${{ github.event.pull_request.number }}
 
       - name: Upload coverage comment data
         if: github.event_name == 'pull_request'
