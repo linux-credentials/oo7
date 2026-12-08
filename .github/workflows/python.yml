@@ -4,15 +4,15 @@ on:
   push:
     branches: [main]
     paths:
-      - 'python/**'
-      - 'client/**'
-      - '.github/workflows/python.yml'
+      - "python/**"
+      - "client/**"
+      - ".github/workflows/python.yml"
   pull_request:
     branches: [main]
     paths:
-      - 'python/**'
-      - 'client/**'
-      - '.github/workflows/python.yml'
+      - "python/**"
+      - "client/**"
+      - ".github/workflows/python.yml"
   release:
     types: [published]
 
@@ -24,73 +24,73 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        python-version: ['3.10', '3.11', '3.12', '3.13']
+        python-version: ["3.10", "3.11", "3.12", "3.13"]
 
     steps:
-    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      with:
-        persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-    - name: Set up Python ${{ matrix.python-version }}
-      uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-      with:
-        python-version: ${{ matrix.python-version }}
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python-version }}
 
-    - name: Install system dependencies
-      run: |
-        sudo apt-get update
-        sudo apt-get install -y gnome-keyring dbus-x11
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gnome-keyring dbus-x11
 
-    - name: Set up Rust
-      run: rustup install ${TOOLCHAIN} && rustup default ${TOOLCHAIN}
-      env:
-        TOOLCHAIN: stable
+      - name: Set up Rust
+        run: rustup install ${TOOLCHAIN} && rustup default ${TOOLCHAIN}
+        env:
+          TOOLCHAIN: stable
 
-    - name: Install Python dependencies
-      working-directory: python
-      run: |
-        python -m pip install --upgrade pip
-        pip install -r requirements-dev.txt
+      - name: Install Python dependencies
+        working-directory: python
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-dev.txt
 
-    - name: Build and install Python package
-      working-directory: python
-      run: |
-        maturin build --release
-        pip install ../target/wheels/oo7_python-*.whl
+      - name: Build and install Python package
+        working-directory: python
+        run: |
+          maturin build --release
+          pip install ../target/wheels/oo7_python-*.whl
 
-    - name: Start gnome-keyring
-      run: |
-        dbus-run-session -- sh -c '
-          echo "test" | gnome-keyring-daemon --unlock
-          gnome-keyring-daemon --start --daemonize --components=secrets
-          export $(gnome-keyring-daemon --start)
-          cd python && pytest -v
-        '
+      - name: Start gnome-keyring
+        run: |
+          dbus-run-session -- sh -c '
+            echo "test" | gnome-keyring-daemon --unlock
+            gnome-keyring-daemon --start --daemonize --components=secrets
+            export $(gnome-keyring-daemon --start)
+            cd python && pytest -v
+          '
 
   lint:
     name: Lint Python bindings
     runs-on: ubuntu-latest
 
     steps:
-    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      with:
-        persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-    - name: Set up Python
-      uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-      with:
-        python-version: '3.13'
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
 
-    - name: Install ruff
-      run: pip install ruff
+      - name: Install ruff
+        run: pip install ruff
 
-    - name: Check Python formatting
-      working-directory: python
-      run: ruff format --check tests/
+      - name: Check Python formatting
+        working-directory: python
+        run: ruff format --check tests/
 
-    - name: Check Python linting
-      working-directory: python
-      run: ruff check tests/
+      - name: Check Python linting
+        working-directory: python
+        run: ruff check tests/
 
   publish:
     name: Publish to PyPI
@@ -101,27 +101,27 @@ jobs:
       id-token: write # zizmor: ignore[undocumented-permissions] TODO: Is this needed? By what? Why?
 
     steps:
-    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      with:
-        persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-    - name: Set up Rust
-      run: rustup install ${TOOLCHAIN} && rustup default ${TOOLCHAIN}
-      env:
-        TOOLCHAIN: stable
+      - name: Set up Rust
+        run: rustup install ${TOOLCHAIN} && rustup default ${TOOLCHAIN}
+        env:
+          TOOLCHAIN: stable
 
-    - name: Build wheels
-      uses: PyO3/maturin-action@e83996d129638aa358a18fbd1dfb82f0b0fb5d3b # v1.51.0
-      with:
-        working-directory: python
-        command: build
-        args: --release --out dist --interpreter 3.8 3.9 3.10 3.11 3.12 3.13
+      - name: Build wheels
+        uses: PyO3/maturin-action@e83996d129638aa358a18fbd1dfb82f0b0fb5d3b # v1.51.0
+        with:
+          working-directory: python
+          command: build
+          args: --release --out dist --interpreter 3.8 3.9 3.10 3.11 3.12 3.13
 
-    - name: Publish to PyPI
-      uses: PyO3/maturin-action@e83996d129638aa358a18fbd1dfb82f0b0fb5d3b # v1.51.0
-      with:
-        working-directory: python
-        command: upload
-        args: --non-interactive --skip-existing dist/*
-      env:
-        MATURIN_PYPI_TOKEN: ${{ secrets.PYPI_API_TOKEN }}
+      - name: Publish to PyPI
+        uses: PyO3/maturin-action@e83996d129638aa358a18fbd1dfb82f0b0fb5d3b # v1.51.0
+        with:
+          working-directory: python
+          command: upload
+          args: --non-interactive --skip-existing dist/*
+        env:
+          MATURIN_PYPI_TOKEN: ${{ secrets.PYPI_API_TOKEN }}
