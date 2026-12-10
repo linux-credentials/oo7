@@ -187,6 +187,15 @@ impl Keyring {
         }
     }
 
+    /// Whether the keyring can be unlocked without a secret, see
+    /// [`LockedKeyring::validate_without_secret`].
+    pub async fn validate_without_secret(&self) -> Result<bool, Error> {
+        match self {
+            Self::Locked(keyring) => keyring.validate_without_secret().await,
+            Self::Unlocked(keyring) => keyring.validate_unencrypted().await,
+        }
+    }
+
     /// Get the modification timestamp
     pub async fn modified_time(&self) -> std::time::Duration {
         match self {

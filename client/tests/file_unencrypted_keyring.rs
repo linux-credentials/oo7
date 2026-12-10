@@ -238,3 +238,61 @@ async fn validate_unencrypted() -> Result<(), Error> {
 
     Ok(())
 }
+
+#[tokio::test]
+async fn unlock_without_secret() -> Result<(), Error> {
+    let data_dir = tempdir()?;
+
+    // A keyring stored without a secret unlocks
+    let plain = UnlockedKeyring::open_at(data_dir.path(), "plain", None).await?;
+    plain
+        .create_item("Item", &[("a", "b")], "secret", false)
+        .await?;
+    plain.write().await?;
+
+    let locked = LockedKeyring::open_at(data_dir.path(), "plain").await?;
+    assert!(locked.validate_without_secret().await?);
+    locked.try_unlock_without_secret().await?;
+
+    // So does a keyring encrypted with the empty secret
+    let empty_secret =
+        UnlockedKeyring::open_at(data_dir.path(), "empty_secret", Some(Secret::text(""))).await?;
+    empty_secret
+        .create_item("Item", &[("a", "b")], "secret", false)
+        .await?;
+    empty_secret.write().await?;
+
+    let locked = LockedKeyring::open_at(data_dir.path(), "empty_secret").await?;
+    assert!(locked.validate_without_secret().await?);
+    locked.try_unlock_without_secret().await?;
+
+    // A keyring with an actual secret does not
+    let secret = Secret::from([1, 2].into_iter().cycle().take(64).collect::<Vec<_>>());
+    let encrypted = UnlockedKeyring::open_at(data_dir.path(), "enc", Some(secret)).await?;
+    encrypted
+        .create_item("Item", &[("a", "b")], "secret", false)
+        .await?;
+    encrypted.write().await?;
+
+    let locked = LockedKeyring::open_at(data_dir.path(), "enc").await?;
+    assert!(!locked.validate_without_secret().await?);
+    assert!(matches!(
+        locked.try_unlock_without_secret().await,
+        Err(Error::IncorrectSecret)
+    ));
+
+    // An empty keyring is refused, its secret would be lost
+    UnlockedKeyring::open_at(data_dir.path(), "empty", Some(Secret::text("secret")))
+        .await?
+        .write()
+        .await?;
+
+    let locked = LockedKeyring::open_at(data_dir.path(), "empty").await?;
+    assert!(!locked.validate_without_secret().await?);
+    assert!(matches!(
+        locked.try_unlock_without_secret().await,
+        Err(Error::IncorrectSecret)
+    ));
+
+    Ok(())
+}

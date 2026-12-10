@@ -64,6 +64,20 @@ impl LockedKeyring {
         Ok(keyring.validate_unencrypted())
     }
 
+    /// Whether the keyring can be unlocked without a secret, either because
+    /// it is stored without one or encrypted with the empty secret.
+    ///
+    /// An empty keyring is refused, it may have been created with a secret.
+    pub async fn validate_without_secret(&self) -> Result<bool, Error> {
+        if self.items().await?.is_empty() {
+            return Ok(false);
+        }
+        if self.validate_unencrypted().await? {
+            return Ok(true);
+        }
+        self.validate_secret(&Secret::from(Vec::new())).await
+    }
+
     /// Return the associated file if any.
     pub fn path(&self) -> Option<&std::path::Path> {
         self.path.as_deref()
@@ -226,6 +240,20 @@ impl LockedKeyring {
         drop(inner_keyring);
 
         Ok(self.to_unlocked(None, None).await)
+    }
+
+    /// Unlocks a keyring that needs no secret, see
+    /// [`Self::validate_without_secret`]. The keyring is left untouched
+    /// when a secret is needed.
+    pub async fn try_unlock_without_secret(&self) -> Result<UnlockedKeyring, Error> {
+        if !self.validate_without_secret().await? {
+            return Err(Error::IncorrectSecret);
+        }
+        if let Ok(unlocked) = self.try_unlock_unencrypted().await {
+            return Ok(unlocked);
+        }
+        // Encrypted with the empty secret
+        self.try_unlock(Secret::from(Vec::new())).await
     }
 
     /// Load a keyring from a file path.
