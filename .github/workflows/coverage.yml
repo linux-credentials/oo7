@@ -4,20 +4,18 @@ on:
   push:
     branches: [main]
     paths:
-      - 'server/src/**'
-      - 'client/src/**'
-      - 'coverage.sh'
-      - '.github/workflows/coverage.yml'
+      - "server/src/**"
+      - "client/src/**"
+      - "coverage.sh"
+      - ".github/workflows/coverage.yml"
   pull_request:
     paths:
-      - 'server/src/**'
-      - 'client/src/**'
-      - 'coverage.sh'
-      - '.github/workflows/coverage.yml'
+      - "server/src/**"
+      - "client/src/**"
+      - "coverage.sh"
+      - ".github/workflows/coverage.yml"
 
-permissions:
-  contents: read
-  actions: read
+permissions: {}
 
 concurrency:
   group: coverage-${{ github.ref }}
@@ -31,23 +29,26 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@stable
-        with:
-          components: llvm-tools-preview
+        run: rustup install ${TOOLCHAIN} -c ${COMPONENTS} && rustup default ${TOOLCHAIN}
+        env:
+          TOOLCHAIN: stable
+          COMPONENTS: llvm-tools-preview
 
       - name: Setup Rust cache
-        uses: Swatinem/rust-cache@v2
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
 
       - name: Install cargo-tarpaulin
-        uses: taiki-e/install-action@v2
+        uses: taiki-e/install-action@ba5e746c23a7afe3397118297613968c6e2d46e6 # v2.90.16
         with:
           tool: cargo-tarpaulin
 
       - name: Install grcov for merging coverage
-        uses: taiki-e/install-action@v2
+        uses: taiki-e/install-action@ba5e746c23a7afe3397118297613968c6e2d46e6 # v2.90.16
         with:
           tool: grcov
 
@@ -96,7 +97,7 @@ jobs:
 
       - name: Upload baseline coverage
         if: github.ref == 'refs/heads/main' && github.event_name == 'push'
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: coverage-baseline
           path: coverage-baseline/main-coverage.txt
@@ -104,7 +105,7 @@ jobs:
 
       - name: Get main branch coverage for comparison
         if: github.event_name == 'pull_request'
-        uses: actions/github-script@v9
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           script: |
             // Find the latest successful coverage run on main that has the baseline artifact
@@ -142,7 +143,7 @@ jobs:
 
       - name: Download baseline artifact
         if: github.event_name == 'pull_request' && env.BASELINE_RUN_ID != ''
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: coverage-baseline
           path: coverage-baseline/
@@ -168,18 +169,20 @@ jobs:
           mkdir -p coverage-comment
           echo "$PR_COVERAGE" > coverage-comment/pr-coverage.txt
           echo "$MAIN_COVERAGE" > coverage-comment/main-coverage.txt
-          echo "${{ github.event.pull_request.number }}" > coverage-comment/pr-number.txt
+          echo "${GH_PR_NUMBER}" > coverage-comment/pr-number.txt
+        env:
+          GH_PR_NUMBER: ${{ github.event.pull_request.number }}
 
       - name: Upload coverage comment data
         if: github.event_name == 'pull_request'
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: coverage-comment
           path: coverage-comment/
 
       - name: Upload coverage artifacts
         if: github.ref == 'refs/heads/main' && github.event_name == 'push'
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: coverage-reports
           path: site/coverage/html/

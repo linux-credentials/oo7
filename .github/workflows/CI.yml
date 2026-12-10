@@ -5,13 +5,19 @@ on:
 
 name: CI
 
+permissions: {}
+
 jobs:
   check:
     name: Check
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup install ${TOOLCHAIN} && rustup default ${TOOLCHAIN}
+        env:
+          TOOLCHAIN: stable
       - name: Check
         run: cargo check
 
@@ -19,8 +25,12 @@ jobs:
     name: Test Suite
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup install ${TOOLCHAIN} && rustup default ${TOOLCHAIN}
+        env:
+          TOOLCHAIN: stable
 
       - name: Build client (async-std / native)
         run: |
@@ -101,19 +111,24 @@ jobs:
           cargo test --manifest-path ./pam/Cargo.toml -- --ignored
 
   cargo-deny:
-      runs-on: ubuntu-latest
-      steps:
-        - uses: actions/checkout@v7
-        - uses: EmbarkStudios/cargo-deny-action@v2
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2.1.5
 
   fmt:
     name: Rustfmt
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@nightly
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          components: rustfmt
+          persist-credentials: false
+      - run: rustup install ${TOOLCHAIN} -c ${COMPONENTS} && rustup default ${TOOLCHAIN}
+        env:
+          TOOLCHAIN: nightly
+          COMPONENTS: rustfmt
       - name: Rust Format
         run: cargo fmt --all --check
 
@@ -121,10 +136,13 @@ jobs:
     name: Clippy
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          components: clippy
+          persist-credentials: false
+      - run: rustup install ${TOOLCHAIN} -c ${COMPONENTS} && rustup default ${TOOLCHAIN}
+        env:
+          TOOLCHAIN: stable
+          COMPONENTS: clippy
       - name: Clippy workspace (default features)
         run: cargo clippy --workspace --all-targets -- -D warnings
       - name: Clippy client (tracing / async-std / native crypto)
@@ -137,8 +155,10 @@ jobs:
     runs-on: ubuntu-latest
     container: fedora:latest
     steps:
-      - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable # zizmor: ignore[unpinned-uses,superfluous-actions] Needed here due to not being available in the Fedora container by default. Cannot be pinned correctly.
       - name: Install dependencies
         run: dnf install -y git meson gcc systemd pam-devel
       - name: Build (portal)

@@ -1,5 +1,7 @@
-name: CI
+name: Typos
 on: [pull_request]
+
+permissions: {}
 
 jobs:
   run:
@@ -7,7 +9,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Actions Repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Check spelling of file.txt
-        uses: crate-ci/typos@master
+        uses: crate-ci/typos@530a344fe896d73d3051f14d9985d10463c95fba # v1.53.0
