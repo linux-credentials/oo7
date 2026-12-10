@@ -37,8 +37,13 @@ impl Service {
                         // Locking never requires a prompt
                         collection.set_locked(true, None).await?;
                         without_prompt.push(resolved.clone());
+                    } else if self.can_unlock_without_prompt(collection).await {
+                        // No prompt is needed for a keyring stored
+                        // without a password
+                        collection.set_locked(false, None).await?;
+                        without_prompt.push(resolved.clone());
                     } else {
-                        // Unlocking may require a prompt
+                        // Unlocking requires a prompt
                         with_prompt.push(resolved.clone());
                     }
                     break;
@@ -50,7 +55,12 @@ impl Service {
                         // Unlocking an item when collection is locked requires
                         // unlocking collection
                         if !locked {
-                            with_prompt.push(resolved.clone());
+                            if self.can_unlock_without_prompt(collection).await {
+                                collection.set_locked(false, None).await?;
+                                without_prompt.push(resolved.clone());
+                            } else {
+                                with_prompt.push(resolved.clone());
+                            }
                         } else {
                             // Can't lock an item when collection is locked
                             return Err(ServiceError::IsLocked(format!(
@@ -93,6 +103,14 @@ impl Service {
         }
 
         Ok((without_prompt, with_prompt))
+    }
+
+    /// Whether a locked collection can be unlocked without prompting for
+    /// a secret, which is the case for keyrings that need no password.
+    async fn can_unlock_without_prompt(&self, collection: &Collection) -> bool {
+        // A pending migration needs the secret of the legacy keyring
+        !self.has_pending_migration(collection.name()).await
+            && collection.can_unlock_without_secret().await
     }
 
     pub(crate) async fn collection_for_objects(

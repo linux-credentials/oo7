@@ -10,8 +10,6 @@ pub enum Error {
     Zbus(zbus::Error),
     // IO error
     IO(std::io::Error),
-    // Empty password error
-    EmptyPassword,
     // Capability error
     Capability(rustix::io::Errno),
     // KWallet parser error
@@ -69,7 +67,6 @@ impl fmt::Display for Error {
             Self::File(err) => write!(f, "File error {err}"),
             Self::Zbus(err) => write!(f, "Zbus error {err}"),
             Self::IO(err) => write!(f, "IO error {err}"),
-            Self::EmptyPassword => write!(f, "Login password can't be empty"),
             Self::Capability(err) => write!(f, "Capability error {err}"),
             #[cfg(feature = "kwallet_migration")]
             Self::KWallet(err) => write!(f, "KWallet error {err}"),
