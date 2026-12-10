@@ -263,17 +263,15 @@ impl Prompt {
             drop(keyring_guard);
             valid
         } else {
-            // No secret means unencrypted -> validate items are plaintext
+            // An empty secret matches a keyring that needs no secret
             let keyring_guard = collection.keyring.read().await;
             let valid = keyring_guard
                 .as_ref()
                 .unwrap()
-                .validate_unencrypted()
+                .validate_without_secret()
                 .await
                 .map_err(|err| {
-                    custom_service_error(&format!(
-                        "Failed to validate unencrypted keyring {label}: {err}."
-                    ))
+                    custom_service_error(&format!("Failed to validate keyring {label}: {err}."))
                 })?;
             drop(keyring_guard);
             valid

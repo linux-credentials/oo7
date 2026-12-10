@@ -150,6 +150,19 @@ async fn load_keyring(
                     }
                 }
             }
+            // A keyring that needs no secret is always unlocked, its
+            // items are protected by at most the empty secret
+            if keyring.is_none() {
+                match locked_keyring.try_unlock_without_secret().await {
+                    Ok(unlocked) => {
+                        tracing::info!("Unlocked keyring '{}' without a secret", name);
+                        keyring = Some(Keyring::Unlocked(unlocked));
+                    }
+                    Err(_e) => {
+                        tracing::debug!("Keyring '{}' needs a secret, keeping it locked", name)
+                    }
+                }
+            }
             (keyring.unwrap_or(Keyring::Locked(locked_keyring)), None)
         }
         Err(oo7::file::Error::VersionMismatch(Some(version))) if version.first() == Some(&0) =>

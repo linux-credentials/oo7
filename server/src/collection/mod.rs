@@ -432,6 +432,18 @@ impl Collection {
             .unwrap_or(true)
     }
 
+    /// Whether the keyring of a locked collection can be unlocked
+    /// without a secret.
+    pub async fn can_unlock_without_secret(&self) -> bool {
+        let keyring = self.keyring.read().await;
+        match keyring.as_ref() {
+            Some(Keyring::Locked(keyring)) => {
+                keyring.validate_without_secret().await.unwrap_or(false)
+            }
+            _ => false,
+        }
+    }
+
     #[zbus(property, name = "Created")]
     pub fn created_at(&self) -> u64 {
         self.created.as_secs()
@@ -639,16 +651,18 @@ impl Collection {
             && keyring.is_locked() != locked
         {
             let unlocked = match keyring {
-                Keyring::Locked(keyring) => Some(
-                    if let Some(secret) = secret {
-                        keyring.try_unlock(secret).await
-                    } else {
-                        keyring.try_unlock_unencrypted().await
-                    }
-                    .map_err(|err| {
+                Keyring::Locked(keyring) => {
+                    // An empty secret matches a keyring that needs no secret
+                    let unlock = match secret {
+                        Some(secret) if !secret.as_bytes().is_empty() => {
+                            keyring.try_unlock(secret).await
+                        }
+                        _ => keyring.try_unlock_without_secret().await,
+                    };
+                    Some(unlock.map_err(|err| {
                         custom_service_error(&format!("Failed to unlock keyring: {err}"))
-                    })?,
-                ),
+                    })?)
+                }
                 Keyring::Unlocked(_) => None,
             };
             let item_keyring = unlocked.as_ref().unwrap_or_else(|| keyring.as_unlocked());

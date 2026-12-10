@@ -171,12 +171,13 @@ async fn inner_main(args: Args) -> Result<(), Error> {
     let login_secret = if args.login {
         let mut stdin = std::io::stdin().lock();
         if stdin.is_terminal() {
+            // An empty password means no password was provided
             let password = rpassword::prompt_password("Enter the login password: ")?;
             if password.is_empty() {
-                tracing::error!("Login password can't be empty.");
-                return Err(Error::EmptyPassword);
+                None
+            } else {
+                Some(oo7::Secret::text(password))
             }
-            Some(oo7::Secret::text(password))
         } else {
             let mut buff = Zeroizing::new(vec![]);
             stdin.read_to_end(&mut buff)?;
