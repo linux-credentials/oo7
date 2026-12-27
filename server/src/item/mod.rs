@@ -367,13 +367,10 @@ impl Item {
             )));
         };
 
-        // A lookup by attributes can also match other items.
         let index = keyring
-            .all_items()
+            .item_index(old)
             .await
             .map_err(|err| custom_service_error(&format!("Failed to read keyring items: {err}")))?
-            .iter()
-            .position(|item| item.as_ref().is_ok_and(|item| item == old))
             .ok_or_else(|| {
                 ServiceError::NoSuchObject(format!("Item `{}` is not in the keyring.", self.path))
             })?;
