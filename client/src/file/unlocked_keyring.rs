@@ -452,6 +452,19 @@ impl UnlockedKeyring {
         Ok(keyring.lookup_item_index(attributes, key.as_deref()))
     }
 
+    /// Find the index of the given item in the list of items.
+    ///
+    /// Unlike [`lookup_item_index()`](Self::lookup_item_index), it does not
+    /// match other items with the same attributes.
+    #[cfg_attr(feature = "tracing", tracing::instrument(skip(self, item)))]
+    pub async fn item_index(&self, item: &UnlockedItem) -> Result<Option<usize>, Error> {
+        Ok(self
+            .all_items()
+            .await?
+            .iter()
+            .position(|stored| stored.as_ref().is_ok_and(|stored| stored == item)))
+    }
+
     /// Delete an item.
     #[cfg_attr(feature = "tracing", tracing::instrument(skip(self, attributes)))]
     pub async fn delete(&self, attributes: &impl AsAttributes) -> Result<(), Error> {
