@@ -6,14 +6,35 @@ use crate::{
 };
 
 #[test]
-fn prompter_choice_prefers_plasma_then_neutral_then_gnome() {
+fn prompter_choice_prefers_plasma_then_gnome_then_neutral() {
     // Plasma keeps priority, so existing Plasma sessions do not change
-    assert!(Service::pick_graphical_prompter(true, true) == PrompterType::Plasma);
-    assert!(Service::pick_graphical_prompter(true, false) == PrompterType::Plasma);
-    // A neutral prompter replaces the gcr fallback
-    assert!(Service::pick_graphical_prompter(false, true) == PrompterType::Neutral);
+    for (gnome, neutral) in [(false, false), (false, true), (true, false), (true, true)] {
+        assert!(Service::pick_graphical_prompter(true, gnome, neutral) == PrompterType::Plasma);
+    }
+    // A GNOME session keeps gcr even with a neutral prompter installed
+    assert!(Service::pick_graphical_prompter(false, true, true) == PrompterType::GNOME);
+    assert!(Service::pick_graphical_prompter(false, true, false) == PrompterType::GNOME);
+    // Any other desktop: the neutral prompter replaces the gcr fallback
+    assert!(Service::pick_graphical_prompter(false, false, true) == PrompterType::Neutral);
     // Nothing installed: GNOME's prompter, as before
-    assert!(Service::pick_graphical_prompter(false, false) == PrompterType::GNOME);
+    assert!(Service::pick_graphical_prompter(false, false, false) == PrompterType::GNOME);
+}
+
+#[test]
+fn gnome_desktop_detection() {
+    assert!(Service::desktop_is_gnome(Some("GNOME")));
+    assert!(Service::desktop_is_gnome(Some("gnome")));
+    assert!(Service::desktop_is_gnome(Some("GNOME-Classic:GNOME")));
+    assert!(Service::desktop_is_gnome(Some("GNOME-Flashback:GNOME")));
+    // Budgie 10 lists GNOME second for compatibility; it is not a GNOME session
+    assert!(!Service::desktop_is_gnome(Some("Budgie:GNOME")));
+    assert!(!Service::desktop_is_gnome(Some("Budgie")));
+    assert!(!Service::desktop_is_gnome(Some("LXQt")));
+    assert!(!Service::desktop_is_gnome(Some("KDE")));
+    assert!(!Service::desktop_is_gnome(Some("sway")));
+    assert!(!Service::desktop_is_gnome(Some("GNOMEish")));
+    assert!(!Service::desktop_is_gnome(Some("")));
+    assert!(!Service::desktop_is_gnome(None));
 }
 
 #[tokio::test]
