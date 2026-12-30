@@ -436,7 +436,11 @@ async fn pam_wrong_secret_keeps_pending_migration_locked() -> Result<(), Box<dyn
         &[],
         Secret::from("wrong-password").as_bytes(),
     );
-    send_pam_message(&socket_path, &message).await?;
+    let response = send_pam_bytes(&socket_path, &message).await?;
+    assert!(
+        !response.success,
+        "The wrong secret should be reported as a failure"
+    );
 
     let legacy = setup
         .server
@@ -484,6 +488,139 @@ async fn pam_change_password_pending_migration() -> Result<(), Box<dyn std::erro
     let items = keyring.items().await?;
     assert_eq!(items.len(), 1);
     assert_eq!(items[0].label(), "foo");
+
+    Ok(())
+}
+
+// https://github.com/linux-credentials/oo7/issues/747
+#[tokio::test]
+async fn pam_wrong_secret_is_reported() -> Result<(), Box<dyn std::error::Error>> {
+    let temp_dir = tempfile::tempdir()?;
+
+    let v1_dir = temp_dir.path().join("keyrings/v1");
+    tokio::fs::create_dir_all(&v1_dir).await?;
+
+    let secret = Secret::from("my-secure-password");
+    let keyring = UnlockedKeyring::open_at(temp_dir.path(), "work", Some(secret.clone())).await?;
+    keyring
+        .create_item(
+            "Work Item",
+            &[("type", "work")],
+            Secret::text("work-secret"),
+            false,
+        )
+        .await?;
+    keyring.write().await?;
+
+    let setup = crate::tests::TestServiceSetup::with_disk_keyrings(
+        temp_dir.path().to_path_buf(),
+        Some(temp_dir.path().join("pam.sock")),
+        None,
+    )
+    .await?;
+
+    let work_collection = setup
+        .server
+        .collection_by_label("Work")
+        .await
+        .expect("Work collection should exist");
+    assert!(
+        work_collection.is_locked().await,
+        "Work collection should be locked"
+    );
+
+    let (socket_path, _) = spawn_pam_listener(&setup.server).await;
+
+    let message = create_pam_message(
+        PamOperation::Unlock,
+        "testuser",
+        &[],
+        Secret::from("wrong-password").as_bytes(),
+    );
+    let response = send_pam_bytes(&socket_path, &message).await?;
+    assert!(
+        !response.success,
+        "A secret that unlocks nothing should be reported as a failure"
+    );
+    assert!(!response.error_message.is_empty());
+
+    let work_collection = setup
+        .server
+        .collection_by_label("Work")
+        .await
+        .expect("Work collection should exist");
+    assert!(
+        work_collection.is_locked().await,
+        "Work collection should stay locked"
+    );
+
+    Ok(())
+}
+
+#[tokio::test]
+async fn pam_partial_unlock_is_success() -> Result<(), Box<dyn std::error::Error>> {
+    let temp_dir = tempfile::tempdir()?;
+
+    let v1_dir = temp_dir.path().join("keyrings/v1");
+    tokio::fs::create_dir_all(&v1_dir).await?;
+
+    let secret = Secret::from("my-secure-password");
+    let keyring = UnlockedKeyring::open_at(temp_dir.path(), "login", Some(secret.clone())).await?;
+    keyring
+        .create_item(
+            "Login Item",
+            &[("app", "pam-partial")],
+            Secret::text("login-secret"),
+            false,
+        )
+        .await?;
+    keyring.write().await?;
+
+    // A second collection with a different secret
+    let other_secret = Secret::from("another-password");
+    let keyring =
+        UnlockedKeyring::open_at(temp_dir.path(), "work", Some(other_secret.clone())).await?;
+    keyring
+        .create_item(
+            "Work Item",
+            &[("app", "pam-partial")],
+            Secret::text("work-secret"),
+            false,
+        )
+        .await?;
+    keyring.write().await?;
+
+    let setup = crate::tests::TestServiceSetup::with_disk_keyrings(
+        temp_dir.path().to_path_buf(),
+        Some(temp_dir.path().join("pam.sock")),
+        None,
+    )
+    .await?;
+
+    let (socket_path, _) = spawn_pam_listener(&setup.server).await;
+
+    let message = create_pam_message(PamOperation::Unlock, "testuser", &[], secret.as_bytes());
+    send_pam_message(&socket_path, &message).await?;
+
+    let login = setup
+        .server
+        .collection_by_label("Login")
+        .await
+        .expect("Login collection should exist");
+    assert!(
+        !login.is_locked().await,
+        "The matching collection should be unlocked"
+    );
+
+    let work = setup
+        .server
+        .collection_by_label("Work")
+        .await
+        .expect("Work collection should exist");
+    assert!(
+        work.is_locked().await,
+        "The collection with another secret should stay locked"
+    );
 
     Ok(())
 }

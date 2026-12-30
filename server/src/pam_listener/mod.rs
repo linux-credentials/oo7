@@ -82,6 +82,43 @@ impl PamResponse {
     }
 }
 
+/// Outcome of applying a PAM secret to the locked collections.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+struct UnlockOutcome {
+    /// Collections the secret unlocked.
+    unlocked: usize,
+    /// Locked collections the secret did not unlock.
+    failed: usize,
+}
+
+impl UnlockOutcome {
+    /// Log the outcome at a level matching its severity.
+    fn log(&self, username: &str) {
+        match (self.unlocked, self.failed) {
+            (0, 0) => tracing::debug!("No locked collections for user: {username}"),
+            (0, failed) => tracing::warn!(
+                "Failed to unlock any of the {failed} locked collection(s) for user: {username}"
+            ),
+            (unlocked, 0) => {
+                tracing::info!("Unlocked {unlocked} collection(s) for user: {username}")
+            }
+            (unlocked, failed) => tracing::info!(
+                "Unlocked {unlocked} collection(s), {failed} remain locked for user: {username}"
+            ),
+        }
+    }
+
+    /// An error message when the secret unlocked nothing, `None` otherwise.
+    fn failure_message(&self) -> Option<String> {
+        (self.unlocked == 0 && self.failed > 0).then(|| {
+            format!(
+                "Failed to unlock any of the {} locked collection(s)",
+                self.failed
+            )
+        })
+    }
+}
+
 /// PAM listener that receives authentication secrets from the PAM module
 #[derive(Clone)]
 pub struct PamListener {
@@ -203,22 +240,11 @@ impl PamListener {
                     .await
                     .insert(message.username.clone(), secret.clone());
 
-                match self.try_unlock_collections(&secret).await {
-                    Ok(_) => {
-                        tracing::info!(
-                            "Successfully unlocked collections for user: {}",
-                            message.username
-                        );
-                        PamResponse::success()
-                    }
-                    Err(e) => {
-                        tracing::warn!(
-                            "Failed to unlock collections for user {}: {}",
-                            message.username,
-                            e
-                        );
-                        PamResponse::error(e.to_string())
-                    }
+                let outcome = self.try_unlock_collections(&secret).await;
+                outcome.log(&message.username);
+                match outcome.failure_message() {
+                    Some(message) => PamResponse::error(message),
+                    None => PamResponse::success(),
                 }
             }
             PamOperation::ChangePassword => {
@@ -285,14 +311,12 @@ impl PamListener {
             secrets.len()
         );
         for (username, secret) in secrets.iter() {
-            match self.try_unlock_collections(secret).await {
-                Ok(_) => tracing::info!("Replayed unlock for user: {}", username),
-                Err(e) => tracing::warn!("Failed to replay unlock for user {}: {}", username, e),
-            }
+            let outcome = self.try_unlock_collections(secret).await;
+            outcome.log(username);
         }
     }
 
-    async fn try_unlock_collections(&self, secret: &Secret) -> Result<(), Error> {
+    async fn try_unlock_collections(&self, secret: &Secret) -> UnlockOutcome {
         // First, try to migrate any pending v0 keyrings
         let migrated = self.service.migrate_pending_keyrings(secret).await;
         if !migrated.is_empty() {
@@ -309,7 +333,14 @@ impl PamListener {
             .cloned()
             .collect();
 
+        let mut outcome = UnlockOutcome::default();
+
         for collection in &collections {
+            // The session collection is temporary and holds a random secret
+            if collection.alias().await == oo7::dbus::Service::SESSION_COLLECTION {
+                continue;
+            }
+
             if collection.is_locked().await {
                 tracing::debug!("Attempting to unlock collection: {}", collection.path());
 
@@ -321,15 +352,17 @@ impl PamListener {
                 {
                     Ok(()) => {
                         tracing::info!("Unlocked collection: {}", collection.path());
+                        outcome.unlocked += 1;
                     }
                     Err(e) => {
                         tracing::debug!("Failed to unlock collection {}: {}", collection.path(), e);
+                        outcome.failed += 1;
                     }
                 }
             }
         }
 
-        Ok(())
+        outcome
     }
 
     /// Change password for all collections that match the old password
