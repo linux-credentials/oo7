@@ -7,6 +7,7 @@ mod error;
 mod gnome;
 mod item;
 mod migration;
+mod neutral;
 mod pam_listener;
 #[cfg(any(feature = "plasma_native_crypto", feature = "plasma_openssl_crypto"))]
 mod plasma;

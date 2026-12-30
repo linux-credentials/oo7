@@ -48,6 +48,8 @@ pub enum PrompterType {
     #[allow(clippy::upper_case_acronyms)]
     GNOME,
     Plasma,
+    /// Any desktop's prompter that speaks `org.oo7.Prompter`.
+    Neutral,
     Cli,
 }
 
@@ -471,16 +473,31 @@ impl Service {
             }
 
             #[cfg(any(feature = "plasma_native_crypto", feature = "plasma_openssl_crypto"))]
-            {
-                if in_plasma_environment(&self.connection()).await {
-                    return PrompterType::Plasma;
-                }
-            }
+            let plasma = in_plasma_environment(&self.connection()).await;
+            #[cfg(not(any(feature = "plasma_native_crypto", feature = "plasma_openssl_crypto")))]
+            let plasma = false;
+            // Only asked when Plasma did not claim the session
+            let neutral = !plasma
+                && crate::neutral::prompter::neutral_prompter_available(&self.connection()).await;
 
-            return PrompterType::GNOME;
+            return Self::pick_graphical_prompter(plasma, neutral);
         }
 
         PrompterType::Cli
+    }
+
+    /// Which graphical prompter to use: Plasma's, a neutral one, or GNOME's.
+    ///
+    /// Plasma comes first so existing Plasma setups do not change; the
+    /// neutral prompter is next, and GNOME's (gcr) stays the fallback.
+    pub(crate) fn pick_graphical_prompter(plasma: bool, neutral: bool) -> PrompterType {
+        if plasma {
+            PrompterType::Plasma
+        } else if neutral {
+            PrompterType::Neutral
+        } else {
+            PrompterType::GNOME
+        }
     }
 
     pub(crate) fn new(

@@ -9,6 +9,7 @@ pub(crate) mod error;
 pub(crate) mod gnome;
 pub(crate) mod item;
 pub(crate) mod migration;
+pub(crate) mod neutral;
 pub(crate) mod pam_listener;
 #[cfg(any(feature = "plasma_native_crypto", feature = "plasma_openssl_crypto"))]
 pub(crate) mod plasma;
