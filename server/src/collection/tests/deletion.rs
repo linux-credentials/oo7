@@ -125,6 +125,17 @@ async fn delete_locked_collection_with_prompt_plasma() -> Result<(), Box<dyn std
     delete_locked_collection_with_prompt_impl(PrompterType::Plasma).await
 }
 
+#[cfg(any(
+    feature = "gnome_native_crypto",
+    feature = "gnome_openssl_crypto",
+    feature = "plasma_native_crypto",
+    feature = "plasma_openssl_crypto"
+))]
+#[tokio::test]
+async fn delete_locked_collection_with_prompt_neutral() -> Result<(), Box<dyn std::error::Error>> {
+    delete_locked_collection_with_prompt_impl(PrompterType::Neutral).await
+}
+
 // https://github.com/linux-credentials/oo7/issues/696
 #[tokio::test]
 async fn delete_locked_pending_migration() -> Result<(), Box<dyn std::error::Error>> {

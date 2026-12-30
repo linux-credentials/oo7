@@ -392,6 +392,17 @@ async fn create_item_in_locked_collection_plasma() -> Result<(), Box<dyn std::er
     create_item_in_locked_collection_impl(PrompterType::Plasma).await
 }
 
+#[cfg(any(
+    feature = "gnome_native_crypto",
+    feature = "gnome_openssl_crypto",
+    feature = "plasma_native_crypto",
+    feature = "plasma_openssl_crypto"
+))]
+#[tokio::test]
+async fn create_item_in_locked_collection_neutral() -> Result<(), Box<dyn std::error::Error>> {
+    create_item_in_locked_collection_impl(PrompterType::Neutral).await
+}
+
 // https://github.com/linux-credentials/oo7/issues/652
 #[tokio::test]
 async fn concurrent_replace_and_lookup() -> Result<(), Box<dyn std::error::Error>> {

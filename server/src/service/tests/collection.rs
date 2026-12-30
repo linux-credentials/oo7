@@ -89,6 +89,17 @@ async fn create_collection_basic_plasma() -> Result<(), Box<dyn std::error::Erro
     create_collection_basic_impl(PrompterType::Plasma).await
 }
 
+#[cfg(any(
+    feature = "gnome_native_crypto",
+    feature = "gnome_openssl_crypto",
+    feature = "plasma_native_crypto",
+    feature = "plasma_openssl_crypto"
+))]
+#[tokio::test]
+async fn create_collection_basic_neutral() -> Result<(), Box<dyn std::error::Error>> {
+    create_collection_basic_impl(PrompterType::Neutral).await
+}
+
 async fn create_collection_and_add_items_impl(
     prompter_type: PrompterType,
 ) -> Result<(), Box<dyn std::error::Error>> {
@@ -161,6 +172,17 @@ async fn create_collection_and_add_items_plasma() -> Result<(), Box<dyn std::err
     create_collection_and_add_items_impl(PrompterType::Plasma).await
 }
 
+#[cfg(any(
+    feature = "gnome_native_crypto",
+    feature = "gnome_openssl_crypto",
+    feature = "plasma_native_crypto",
+    feature = "plasma_openssl_crypto"
+))]
+#[tokio::test]
+async fn create_collection_and_add_items_neutral() -> Result<(), Box<dyn std::error::Error>> {
+    create_collection_and_add_items_impl(PrompterType::Neutral).await
+}
+
 async fn create_collection_dismissed_impl(
     prompter_type: PrompterType,
 ) -> Result<(), Box<dyn std::error::Error>> {
@@ -207,6 +229,17 @@ async fn create_collection_dismissed_gnome() -> Result<(), Box<dyn std::error::E
 #[tokio::test]
 async fn create_collection_dismissed_plasma() -> Result<(), Box<dyn std::error::Error>> {
     create_collection_dismissed_impl(PrompterType::Plasma).await
+}
+
+#[cfg(any(
+    feature = "gnome_native_crypto",
+    feature = "gnome_openssl_crypto",
+    feature = "plasma_native_crypto",
+    feature = "plasma_openssl_crypto"
+))]
+#[tokio::test]
+async fn create_collection_dismissed_neutral() -> Result<(), Box<dyn std::error::Error>> {
+    create_collection_dismissed_impl(PrompterType::Neutral).await
 }
 
 #[tokio::test]
