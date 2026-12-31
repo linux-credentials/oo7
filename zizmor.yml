@@ -1,0 +1,33 @@
+rules:
+  anonymous-definition:
+    # Not really a security problem. Feel free to use this lint if you want to,
+    # though!
+    disable: true
+  concurrency-limits:
+    # See the "Remediation" section: https://docs.zizmor.sh/audits/#concurrency-limits
+    # The concurrency settings suggested there are usually acceptable, but may
+    # be unwanted under certain conditions.
+    # Also see: https://github.com/rust-lang/crabwatch/issues/107
+    disable: true
+  dangerous-triggers:
+    # You should definitely try to fix this. Instead of using `workflow_run`,
+    # you should convert these to reusable workflows and use `workflow_call`.
+    # For more information, see:
+    #  - https://docs.zizmor.sh/audits/#dangerous-triggers
+    #  - https://docs.github.com/en/actions/how-tos/reuse-automations/reuse-workflows
+    ignore:
+      - deploy.yml
+      - coverage-comment.yml
+  secrets-outside-env:
+    # You should probably try to fix this, but it can't be fixed in a PR alone.
+    # Note that this lint only works on the "auditor" persona.
+    # See: https://docs.zizmor.sh/audits/#secrets-outside-env
+    ignore:
+      - python.yml
+  unpinned-images:
+    # Dependabot can't update these yet, so you should only enable this lint if:
+    # - Dependabot adds support (see: https://github.com/dependabot/dependabot-core/issues/5819)
+    # - You switch to Renovate
+    # - You're OK with doing manual updates regularly  (ill-advised)
+    # - You have some other way of doing automatic updates.
+    disable: true
