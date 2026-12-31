@@ -116,7 +116,7 @@ impl PlasmaPrompterCallback {
                 .read_to_string(&mut buffer)
                 .await
                 .expect("error reading secret");
-            tracing::debug!("Read secret from fd, length {}", buffer.len());
+            tracing::debug!("Read secret from fd");
             if buffer.is_empty() {
                 None
             } else {
