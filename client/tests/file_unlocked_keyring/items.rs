@@ -527,6 +527,30 @@ async fn bulk_create_items() -> Result<(), Error> {
 }
 
 #[tokio::test]
+async fn item_index() -> Result<(), Error> {
+    let temp_dir = tempdir()?;
+    let path = temp_dir.path().join("test-item-index.keyring");
+    let keyring = UnlockedKeyring::load(&path, Some(strong_key())).await?;
+
+    keyring
+        .create_item("First", &[("app", "test")], "first", false)
+        .await?;
+    let second = keyring
+        .create_item("Second", &[("app", "test")], "second", false)
+        .await?;
+
+    assert_eq!(keyring.item_index(&second).await?, Some(1));
+    // By its attributes, the first one is found
+    let index = keyring.lookup_item_index(second.attributes()).await?;
+    assert_eq!(index, Some(0));
+
+    keyring.delete_item_index(1).await?;
+    assert_eq!(keyring.item_index(&second).await?, None);
+
+    Ok(())
+}
+
+#[tokio::test]
 async fn replace_item_index_invalid() -> Result<(), Error> {
     let temp_dir = tempdir().unwrap();
     let keyring_path = temp_dir.path().join("replace_invalid_index.keyring");

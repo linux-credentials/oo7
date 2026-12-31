@@ -163,6 +163,36 @@ async fn delete_item() -> Result<(), Box<dyn std::error::Error>> {
 }
 
 #[tokio::test]
+async fn delete_item_keeps_others() -> Result<(), Box<dyn std::error::Error>> {
+    let setup =
+        TestServiceSetup::with_login_keyring(oo7::Secret::from("test-password-long-enough"))
+            .await?;
+
+    let item = setup
+        .create_item("Test Item", &[("app", "test")], "test-secret", false)
+        .await?;
+    setup
+        .create_item("Same Attributes", &[("app", "test")], "same-secret", false)
+        .await?;
+    setup
+        .create_item(
+            "More Attributes",
+            &[("app", "test"), ("user", "other")],
+            "more-secret",
+            false,
+        )
+        .await?;
+
+    item.delete(None).await?;
+
+    let items = setup.login_keyring().await?.items().await?;
+    let labels = items.iter().map(|i| i.label()).collect::<Vec<_>>();
+    assert_eq!(labels, ["Same Attributes", "More Attributes"]);
+
+    Ok(())
+}
+
+#[tokio::test]
 async fn set_label_persists() -> Result<(), Box<dyn std::error::Error>> {
     let setup =
         TestServiceSetup::with_login_keyring(oo7::Secret::from("test-password-long-enough"))

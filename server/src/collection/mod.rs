@@ -803,30 +803,32 @@ impl Collection {
             )));
         };
 
-        if item.is_locked().await {
-            return Err(ServiceError::IsLocked(format!(
-                "Cannot delete a locked item `{path}`"
-            )));
-        }
-
-        let attributes = item.attributes().await.map_err(|err| {
-            custom_service_error(&format!("Failed to read item attributes {err}"))
-        })?;
-
-        let keyring_guard = self.keyring.read().await;
-        let keyring = match keyring_guard.as_ref() {
-            Some(k) if !k.is_locked() => k.as_unlocked(),
-            _ => {
+        {
+            // Held for writing, so no other change can move the stored item
+            // before it is removed.
+            let keyring_guard = self.keyring.write().await;
+            let Some(Keyring::Unlocked(keyring)) = keyring_guard.as_ref() else {
                 return Err(ServiceError::IsLocked(format!(
                     "Cannot delete an item `{path}` in a locked collection"
                 )));
-            }
-        };
+            };
+            let item_guard = item.inner.lock().await;
+            let Some(oo7::file::Item::Unlocked(unlocked)) = item_guard.as_ref() else {
+                return Err(ServiceError::IsLocked(format!(
+                    "Cannot delete a locked item `{path}`"
+                )));
+            };
 
-        keyring
-            .delete(&attributes)
-            .await
-            .map_err(|err| custom_service_error(&format!("Failed to deleted item {err}.")))?;
+            let index = keyring.item_index(unlocked).await.map_err(|err| {
+                custom_service_error(&format!("Failed to read keyring items: {err}"))
+            })?;
+            match index {
+                Some(index) => keyring.delete_item_index(index).await,
+                // Already removed by a delete that failed to write the file
+                None => keyring.write().await,
+            }
+            .map_err(|err| custom_service_error(&format!("Failed to delete item {err}.")))?;
+        }
 
         let mut items = self.items.lock().await;
         items.retain(|item| item.path() != path);
