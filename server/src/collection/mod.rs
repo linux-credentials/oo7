@@ -7,7 +7,7 @@ use std::{
 };
 
 use oo7::{
-    Secret,
+    AsAttributes, Secret,
     dbus::{
         ServiceError,
         api::{DBusSecretInner, Properties},
@@ -35,6 +35,9 @@ pub struct Collection {
     name: String,
     alias: Arc<Mutex<String>>,
     pub(crate) keyring: Arc<RwLock<Option<Keyring>>>,
+    // Random key, never written to disk, for the attribute index items keep
+    // while the collection is locked: the keyring's own key is gone then.
+    search_key: Option<Arc<oo7::Key>>,
     service: Service,
     item_index: Arc<RwLock<u32>>,
     path: OwnedObjectPath,
@@ -306,7 +309,7 @@ impl Collection {
         // concurrent GetSecret callers.
         let existing_items = if replace {
             let items = self
-                .search_items_with_key(&attributes, key.as_deref(), true)
+                .search_items_with_key(&attributes, key.as_deref(), true, None)
                 .await?;
             if items.is_empty() { None } else { Some(items) }
         } else {
@@ -509,6 +512,7 @@ impl Collection {
             name: name.to_owned(),
             alias: Arc::new(Mutex::new(alias.to_owned())),
             item_index: Arc::new(RwLock::new(0)),
+            search_key: oo7::Key::generate_private_key().ok().map(Arc::new),
             path: collection_path(label)
                 .expect("Label should already be sanitized and produce valid object path"),
             created,
@@ -593,7 +597,14 @@ impl Collection {
                     }
                 })
                 .collect();
-            return self.search_items_with_key(&hashed, None, false).await;
+            let query = self
+                .search_key
+                .as_ref()
+                .map(|search_key| attributes.hash(search_key));
+            let index_query = query.as_deref().map(|query| (query, attributes));
+            return self
+                .search_items_with_key(&hashed, None, false, index_query)
+                .await;
         }
         let key = keyring
             .as_unlocked()
@@ -602,7 +613,7 @@ impl Collection {
             .map_err(|err| custom_service_error(&format!("Failed to derive key: {err}")))?;
         drop(keyring_guard);
 
-        self.search_items_with_key(attributes, key.as_deref(), false)
+        self.search_items_with_key(attributes, key.as_deref(), false, None)
             .await
     }
 
@@ -611,21 +622,32 @@ impl Collection {
         attributes: &HashMap<String, String>,
         key: Option<&oo7::Key>,
         exact: bool,
+        index_query: Option<(&item::LockedQuery, &HashMap<String, String>)>,
     ) -> Result<Vec<item::Item>, ServiceError> {
         let mut matching_items = Vec::new();
         let items = self.items.lock().await;
 
         for item_wrapper in items.iter() {
-            let inner = item_wrapper.inner.lock().await;
-            let Some(file_item) = inner.as_ref() else {
-                continue;
+            let matches = {
+                let inner = item_wrapper.inner.lock().await;
+                let Some(file_item) = inner.as_ref() else {
+                    continue;
+                };
+                if exact {
+                    file_item.matches_attributes_exact(attributes, key)
+                } else {
+                    file_item.matches_attributes(attributes, key)
+                }
             };
-
-            let matches = if exact {
-                file_item.matches_attributes_exact(attributes, key)
-            } else {
-                file_item.matches_attributes(attributes, key)
-            };
+            // A locked item also matches through the index built when its
+            // collection was locked.
+            let matches = matches
+                || match index_query {
+                    Some((query, searched)) => {
+                        item_wrapper.matches_locked_index(query, searched).await
+                    }
+                    None => false,
+                };
             if matches {
                 matching_items.push(item_wrapper.clone());
             }
@@ -668,7 +690,12 @@ impl Collection {
             let item_keyring = unlocked.as_ref().unwrap_or_else(|| keyring.as_unlocked());
             let items = self.items.lock().await;
             let mut changes = Vec::with_capacity(items.len());
+            let mut indexes = Vec::with_capacity(items.len());
             for item in items.iter() {
+                indexes.push(match (&self.search_key, locked) {
+                    (Some(search_key), true) => item.build_locked_index(search_key).await,
+                    _ => None,
+                });
                 if let Some(change) = item.prepare_lock_state(locked, item_keyring).await? {
                     changes.push(change);
                 }
@@ -683,6 +710,9 @@ impl Collection {
             }
             for (mut current, next) in changes {
                 *current = Some(next);
+            }
+            for (item, index) in items.iter().zip(indexes) {
+                item.set_locked_index(index).await;
             }
             for item in items.iter() {
                 item.notify_lock_state(locked).await?;

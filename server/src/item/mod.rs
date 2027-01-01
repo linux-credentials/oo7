@@ -3,6 +3,7 @@
 use std::{collections::HashMap, sync::Arc};
 
 use oo7::{
+    AsAttributes, GENERIC_SCHEMA, Key, Mac, XDG_SCHEMA_ATTRIBUTE,
     dbus::{ServiceError, api::DBusSecretInner},
     file::{Keyring, UnlockedItem},
 };
@@ -11,10 +12,19 @@ use zbus::wire::{ObjectPath, OwnedObjectPath};
 
 use crate::{Service, collection::Collection, error::custom_service_error};
 
+/// Attribute names with their values MACed with a collection's search key.
+pub(crate) type LockedIndex = Vec<(String, Mac)>;
+/// Searched attributes hashed with a collection's search key.
+pub(crate) type LockedQuery = [(String, Result<Mac, oo7::crypto::Error>)];
+
 #[derive(Clone)]
 pub struct Item {
     // Properties
     pub(super) inner: Arc<Mutex<Option<oo7::file::Item>>>,
+    // While the collection is locked: the item's attribute values, MACed with
+    // the collection's in-memory search key, so `SearchItems` can still report
+    // the item as a locked match.
+    locked_index: Arc<Mutex<Option<LockedIndex>>>,
     // Other attributes
     service: Service,
     collection_path: OwnedObjectPath,
@@ -315,10 +325,52 @@ impl Item {
     ) -> Self {
         Self {
             inner: Arc::new(Mutex::new(Some(item))),
+            locked_index: Default::default(),
             path,
             collection_path,
             service,
         }
+    }
+
+    /// The attribute index to keep while the collection is locked, or `None`
+    /// if the item is not unlocked.
+    pub(crate) async fn build_locked_index(&self, key: &Key) -> Option<LockedIndex> {
+        let inner = self.inner.lock().await;
+        let Some(oo7::file::Item::Unlocked(item)) = inner.as_ref() else {
+            return None;
+        };
+        item.attributes()
+            .hash(key)
+            .into_iter()
+            .map(|(name, mac)| mac.ok().map(|mac| (name, mac)))
+            .collect()
+    }
+
+    pub(crate) async fn set_locked_index(&self, index: Option<LockedIndex>) {
+        *self.locked_index.lock().await = index;
+    }
+
+    /// Whether the locked index matches every searched attribute. `query` is
+    /// the searched attributes MACed with the same key as the index.
+    pub(crate) async fn matches_locked_index(
+        &self,
+        query: &LockedQuery,
+        attributes: &HashMap<String, String>,
+    ) -> bool {
+        let index = self.locked_index.lock().await;
+        let Some(index) = index.as_ref() else {
+            return false;
+        };
+        query.iter().all(|(name, mac)| {
+            if name == XDG_SCHEMA_ATTRIBUTE
+                && attributes.get(name).map(String::as_str) == Some(GENERIC_SCHEMA)
+                && !index.iter().any(|(n, _)| n == XDG_SCHEMA_ATTRIBUTE)
+            {
+                return true;
+            }
+            mac.as_ref()
+                .is_ok_and(|mac| index.iter().any(|(n, m)| n == name && m == mac))
+        })
     }
 
     pub fn path(&self) -> &ObjectPath<'_> {

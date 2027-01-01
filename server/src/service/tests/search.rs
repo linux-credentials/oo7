@@ -254,3 +254,87 @@ async fn search_items_default_collection_first() -> Result<(), Box<dyn std::erro
 
     Ok(())
 }
+
+// https://github.com/linux-credentials/oo7/issues/614
+// Once a collection is locked, SearchItems must still report its matching
+// items as locked, so libsecret's lookup unlocks them instead of answering
+// that nothing is stored.
+#[tokio::test]
+async fn search_items_in_locked_collection() -> Result<(), Box<dyn std::error::Error>> {
+    let setup = TestServiceSetup::plain_session(true).await?;
+    let first = setup
+        .create_item(
+            "First",
+            &[("app", "mail"), ("uid", "1")],
+            "password1",
+            false,
+        )
+        .await?;
+    setup
+        .create_item(
+            "Second",
+            &[("app", "mail"), ("uid", "2")],
+            "password2",
+            false,
+        )
+        .await?;
+    let no_schema = setup
+        .create_item(
+            "No schema",
+            &[("unique", "ssh-store:id_rsa")],
+            "pass",
+            false,
+        )
+        .await?;
+
+    setup
+        .service_api
+        .lock(&[setup.collections[0].inner().path()], None)
+        .await?;
+    assert!(setup.collections[0].is_locked().await?);
+
+    let (unlocked, locked) = setup.service_api.search_items(&[("uid", "1")]).await?;
+    assert!(unlocked.is_empty());
+    assert_eq!(locked.len(), 1);
+    assert_eq!(locked[0].inner().path(), first.inner().path());
+
+    let (_, locked) = setup.service_api.search_items(&[("app", "mail")]).await?;
+    assert_eq!(locked.len(), 2);
+
+    // Every searched attribute must match, values and names alike
+    for attributes in [
+        vec![("uid", "3")],
+        vec![("app", "mail"), ("uid", "1"), ("extra", "x")],
+        vec![("app", "1")],
+    ] {
+        let (unlocked, locked) = setup.service_api.search_items(&attributes).await?;
+        assert!(unlocked.is_empty() && locked.is_empty(), "{attributes:?}");
+    }
+
+    // An item without a schema matches the generic schema, as when unlocked
+    let (_, locked) = setup
+        .service_api
+        .search_items(&[
+            ("unique", "ssh-store:id_rsa"),
+            (oo7::XDG_SCHEMA_ATTRIBUTE, oo7::GENERIC_SCHEMA),
+        ])
+        .await?;
+    assert_eq!(locked.len(), 1);
+    assert_eq!(locked[0].inner().path(), no_schema.inner().path());
+
+    // Unlocked, then locked again
+    setup.unlock_collection(&setup.collections[0]).await?;
+    let (unlocked, locked) = setup.service_api.search_items(&[("uid", "1")]).await?;
+    assert_eq!(unlocked.len(), 1);
+    assert!(locked.is_empty());
+
+    setup
+        .service_api
+        .lock(&[setup.collections[0].inner().path()], None)
+        .await?;
+    let (unlocked, locked) = setup.service_api.search_items(&[("uid", "2")]).await?;
+    assert!(unlocked.is_empty());
+    assert_eq!(locked.len(), 1);
+
+    Ok(())
+}
