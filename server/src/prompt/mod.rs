@@ -21,6 +21,7 @@ use crate::gnome::prompter::{GNOMEPrompterCallback, GNOMEPrompterProxy};
 use crate::plasma::prompter::PlasmaPrompterCallback;
 use crate::{
     error::custom_service_error,
+    neutral::prompter::NeutralPrompterCallback,
     service::{PrompterType, Service},
 };
 
@@ -92,6 +93,8 @@ pub struct Prompt {
     /// KDE Plasma Specific
     #[cfg(any(feature = "plasma_native_crypto", feature = "plasma_openssl_crypto"))]
     plasma_callback: Arc<OnceCell<PlasmaPrompterCallback>>,
+    /// Neutral prompter (any desktop)
+    neutral_callback: Arc<OnceCell<NeutralPrompterCallback>>,
     /// The action to execute when the prompt completes
     action: Arc<Mutex<Option<PromptAction>>>,
 }
@@ -120,6 +123,7 @@ impl Prompt {
             PrompterType::Plasma => self.prompt_plasma(window_id).await,
             #[cfg(any(feature = "gnome_native_crypto", feature = "gnome_openssl_crypto"))]
             PrompterType::GNOME => self.prompt_gnome(window_id).await,
+            PrompterType::Neutral => self.prompt_neutral(window_id).await,
             PrompterType::Cli => self.prompt_cli().await,
             #[allow(unreachable_patterns)]
             _ => Err(custom_service_error(
@@ -136,6 +140,14 @@ impl Prompt {
                 callback.path().clone(),
             );
             PlasmaPrompterCallback::dismiss(&emitter).await?;
+        }
+
+        if let Some(callback) = self.neutral_callback.get() {
+            let emitter = SignalEmitter::from_parts(
+                self.service.connection().clone(),
+                callback.path().clone(),
+            );
+            NeutralPrompterCallback::dismiss(&emitter).await?;
         }
 
         #[cfg(any(feature = "gnome_native_crypto", feature = "gnome_openssl_crypto"))]
@@ -193,6 +205,7 @@ impl Prompt {
             gnome_callback: Default::default(),
             #[cfg(any(feature = "plasma_native_crypto", feature = "plasma_openssl_crypto"))]
             plasma_callback: Default::default(),
+            neutral_callback: Default::default(),
             action: Arc::new(Mutex::new(None)),
         }
     }
@@ -433,6 +446,27 @@ impl Prompt {
         tokio::spawn(async move { prompter.begin_prompting(&path).await });
 
         Ok(())
+    }
+
+    async fn prompt_neutral(
+        &self,
+        window_id: Option<ashpd::WindowIdentifierType>,
+    ) -> Result<(), ServiceError> {
+        if self.neutral_callback.get().is_some() {
+            return Ok(());
+        }
+
+        let callback = NeutralPrompterCallback::new(self.service.clone(), self.path.clone()).await;
+        let path = OwnedObjectPath::from(callback.path().clone());
+
+        let _ = self.neutral_callback.set(callback.clone());
+        self.service
+            .object_server()
+            .at(&path, callback.clone())
+            .await?;
+        tracing::debug!("Prompt `{}` created (neutral prompter).", self.path);
+
+        callback.start(&self.role, window_id, &self.label).await
     }
 
     async fn prompt_cli(&self) -> Result<(), ServiceError> {

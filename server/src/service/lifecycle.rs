@@ -372,7 +372,9 @@ impl Service {
         #[cfg(not(any(feature = "plasma_native_crypto", feature = "plasma_openssl_crypto")))]
         let is_plasma = false;
 
-        if !is_gnome && !is_plasma {
+        let is_neutral = name == crate::neutral::prompter::NEUTRAL_PROMPTER_NAME;
+
+        if !is_gnome && !is_plasma && !is_neutral {
             return;
         }
 

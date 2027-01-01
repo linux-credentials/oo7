@@ -306,6 +306,41 @@ async fn dismiss_prompt_cleanup_plasma() -> Result<(), Box<dyn std::error::Error
     Ok(())
 }
 
+#[cfg(any(
+    feature = "gnome_native_crypto",
+    feature = "gnome_openssl_crypto",
+    feature = "plasma_native_crypto",
+    feature = "plasma_openssl_crypto"
+))]
+#[tokio::test]
+async fn dismiss_prompt_cleanup_neutral() -> Result<(), Box<dyn std::error::Error>> {
+    let setup = TestServiceSetup::plain_session(true).await?;
+    setup
+        .server
+        .set_prompter_type(crate::service::PrompterType::Neutral)
+        .await;
+
+    setup.lock_collection(&setup.collections[0]).await?;
+
+    let (_unlocked, prompt_path) = setup.request_unlock(&setup.collections[0]).await?;
+    assert!(!prompt_path.is_empty(), "Should have a prompt path");
+
+    // Dismissing the prompt tells the neutral prompter to close its
+    // dialog and drops the prompt
+    let prompt = oo7::dbus::api::Prompt::new(&setup.client_conn, prompt_path.clone())
+        .await?
+        .expect("prompt should be accessible");
+    prompt.dismiss().await?;
+
+    tokio::time::sleep(tokio::time::Duration::from_millis(50)).await;
+    assert!(
+        setup.server.prompt(&prompt_path).await.is_none(),
+        "Prompt should be removed from service after dismissal"
+    );
+
+    Ok(())
+}
+
 #[cfg(any(feature = "plasma_native_crypto", feature = "plasma_openssl_crypto"))]
 #[tokio::test]
 async fn plasma_prompter_callback_dismissed() -> Result<(), Box<dyn std::error::Error>> {
@@ -508,6 +543,11 @@ async fn plasma_prompter_disconnect_dismisses_prompts() -> Result<(), Box<dyn st
         .map(zbus::names::BusName::as_str)
         .expect("Plasma prompter proxy has a destination");
     prompter_disconnect_dismisses_prompts(name).await
+}
+
+#[tokio::test]
+async fn neutral_prompter_disconnect_dismisses_prompts() -> Result<(), Box<dyn std::error::Error>> {
+    prompter_disconnect_dismisses_prompts(crate::neutral::prompter::NEUTRAL_PROMPTER_NAME).await
 }
 
 #[tokio::test]

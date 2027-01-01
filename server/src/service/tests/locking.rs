@@ -156,6 +156,17 @@ async fn unlock_collection_prompt_plasma() -> Result<(), Box<dyn std::error::Err
     unlock_collection_prompt_impl(PrompterType::Plasma).await
 }
 
+#[cfg(any(
+    feature = "gnome_native_crypto",
+    feature = "gnome_openssl_crypto",
+    feature = "plasma_native_crypto",
+    feature = "plasma_openssl_crypto"
+))]
+#[tokio::test]
+async fn unlock_collection_prompt_neutral() -> Result<(), Box<dyn std::error::Error>> {
+    unlock_collection_prompt_impl(PrompterType::Neutral).await
+}
+
 /// Clients like Chromium call Unlock and Prompt without opening a session.
 async fn unlock_collection_prompt_without_session_impl(
     prompter_type: PrompterType,
@@ -191,6 +202,18 @@ async fn unlock_collection_prompt_without_session_gnome() -> Result<(), Box<dyn 
 async fn unlock_collection_prompt_without_session_plasma() -> Result<(), Box<dyn std::error::Error>>
 {
     unlock_collection_prompt_without_session_impl(PrompterType::Plasma).await
+}
+
+#[cfg(any(
+    feature = "gnome_native_crypto",
+    feature = "gnome_openssl_crypto",
+    feature = "plasma_native_crypto",
+    feature = "plasma_openssl_crypto"
+))]
+#[tokio::test]
+async fn unlock_collection_prompt_without_session_neutral() -> Result<(), Box<dyn std::error::Error>>
+{
+    unlock_collection_prompt_without_session_impl(PrompterType::Neutral).await
 }
 
 async fn unlock_item_prompt_impl(
@@ -355,6 +378,17 @@ async fn unlock_item_prompt_plasma() -> Result<(), Box<dyn std::error::Error>> {
     unlock_item_prompt_impl(PrompterType::Plasma).await
 }
 
+#[cfg(any(
+    feature = "gnome_native_crypto",
+    feature = "gnome_openssl_crypto",
+    feature = "plasma_native_crypto",
+    feature = "plasma_openssl_crypto"
+))]
+#[tokio::test]
+async fn unlock_item_prompt_neutral() -> Result<(), Box<dyn std::error::Error>> {
+    unlock_item_prompt_impl(PrompterType::Neutral).await
+}
+
 #[cfg(any(feature = "gnome_native_crypto", feature = "gnome_openssl_crypto"))]
 #[tokio::test]
 async fn concurrent_unlock_creates_single_prompt_gnome() -> Result<(), Box<dyn std::error::Error>> {
@@ -366,6 +400,18 @@ async fn concurrent_unlock_creates_single_prompt_gnome() -> Result<(), Box<dyn s
 async fn concurrent_unlock_creates_single_prompt_plasma() -> Result<(), Box<dyn std::error::Error>>
 {
     concurrent_unlock_creates_single_prompt_impl(PrompterType::Plasma).await
+}
+
+#[cfg(any(
+    feature = "gnome_native_crypto",
+    feature = "gnome_openssl_crypto",
+    feature = "plasma_native_crypto",
+    feature = "plasma_openssl_crypto"
+))]
+#[tokio::test]
+async fn concurrent_unlock_creates_single_prompt_neutral() -> Result<(), Box<dyn std::error::Error>>
+{
+    concurrent_unlock_creates_single_prompt_impl(PrompterType::Neutral).await
 }
 
 #[cfg(any(feature = "gnome_native_crypto", feature = "gnome_openssl_crypto"))]
@@ -380,6 +426,18 @@ async fn concurrent_item_unlock_creates_single_prompt_gnome()
 async fn concurrent_item_unlock_creates_single_prompt_plasma()
 -> Result<(), Box<dyn std::error::Error>> {
     concurrent_item_unlock_creates_single_prompt_impl(PrompterType::Plasma).await
+}
+
+#[cfg(any(
+    feature = "gnome_native_crypto",
+    feature = "gnome_openssl_crypto",
+    feature = "plasma_native_crypto",
+    feature = "plasma_openssl_crypto"
+))]
+#[tokio::test]
+async fn concurrent_item_unlock_creates_single_prompt_neutral()
+-> Result<(), Box<dyn std::error::Error>> {
+    concurrent_item_unlock_creates_single_prompt_impl(PrompterType::Neutral).await
 }
 
 async fn concurrent_item_unlock_creates_single_prompt_impl(
@@ -439,6 +497,17 @@ async fn unlock_wrong_password_dismissed_plasma() -> Result<(), Box<dyn std::err
     unlock_wrong_password_dismissed_impl(PrompterType::Plasma).await
 }
 
+#[cfg(any(
+    feature = "gnome_native_crypto",
+    feature = "gnome_openssl_crypto",
+    feature = "plasma_native_crypto",
+    feature = "plasma_openssl_crypto"
+))]
+#[tokio::test]
+async fn unlock_wrong_password_dismissed_neutral() -> Result<(), Box<dyn std::error::Error>> {
+    unlock_wrong_password_dismissed_impl(PrompterType::Neutral).await
+}
+
 async fn unlock_wrong_password_dismissed_impl(
     prompter_type: PrompterType,
 ) -> Result<(), Box<dyn std::error::Error>> {
@@ -491,6 +560,17 @@ async fn unlock_after_prompter_dismissed_gnome() -> Result<(), Box<dyn std::erro
 #[tokio::test]
 async fn unlock_after_prompter_dismissed_plasma() -> Result<(), Box<dyn std::error::Error>> {
     unlock_after_prompter_dismissed_impl(PrompterType::Plasma).await
+}
+
+#[cfg(any(
+    feature = "gnome_native_crypto",
+    feature = "gnome_openssl_crypto",
+    feature = "plasma_native_crypto",
+    feature = "plasma_openssl_crypto"
+))]
+#[tokio::test]
+async fn unlock_after_prompter_dismissed_neutral() -> Result<(), Box<dyn std::error::Error>> {
+    unlock_after_prompter_dismissed_impl(PrompterType::Neutral).await
 }
 
 async fn unlock_after_prompter_dismissed_impl(

@@ -56,6 +56,17 @@ async fn unlock_retry_plasma() -> Result<(), Box<dyn std::error::Error>> {
     unlock_retry_impl(PrompterType::Plasma).await
 }
 
+#[cfg(any(
+    feature = "gnome_native_crypto",
+    feature = "gnome_openssl_crypto",
+    feature = "plasma_native_crypto",
+    feature = "plasma_openssl_crypto"
+))]
+#[tokio::test]
+async fn unlock_retry_neutral() -> Result<(), Box<dyn std::error::Error>> {
+    unlock_retry_impl(PrompterType::Neutral).await
+}
+
 #[tokio::test]
 async fn locked_collection_operations() -> Result<(), Box<dyn std::error::Error>> {
     let setup = TestServiceSetup::plain_session(true).await?;

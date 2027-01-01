@@ -48,6 +48,8 @@ pub enum PrompterType {
     #[allow(clippy::upper_case_acronyms)]
     GNOME,
     Plasma,
+    /// Any desktop's prompter that speaks `org.oo7.Prompter`.
+    Neutral,
     Cli,
 }
 
@@ -471,16 +473,56 @@ impl Service {
             }
 
             #[cfg(any(feature = "plasma_native_crypto", feature = "plasma_openssl_crypto"))]
-            {
-                if in_plasma_environment(&self.connection()).await {
-                    return PrompterType::Plasma;
-                }
-            }
+            let plasma = in_plasma_environment(&self.connection()).await;
+            #[cfg(not(any(feature = "plasma_native_crypto", feature = "plasma_openssl_crypto")))]
+            let plasma = false;
+            let gnome = !plasma
+                && Self::desktop_is_gnome(std::env::var("XDG_CURRENT_DESKTOP").ok().as_deref());
+            // Only asked when neither Plasma nor GNOME claimed the session
+            let neutral = !plasma
+                && !gnome
+                && crate::neutral::prompter::neutral_prompter_available(&self.connection()).await;
 
-            return PrompterType::GNOME;
+            return Self::pick_graphical_prompter(plasma, gnome, neutral);
         }
 
         PrompterType::Cli
+    }
+
+    /// Whether the session is GNOME, judged by the first (most specific) entry
+    /// of `XDG_CURRENT_DESKTOP`.
+    ///
+    /// Only the first entry counts because other desktops list GNOME after
+    /// their own name for compatibility (Budgie 10 sets `Budgie:GNOME`).
+    /// GNOME's own variants (`GNOME-Classic`, `GNOME-Flashback`) count as
+    /// GNOME.
+    pub(crate) fn desktop_is_gnome(current_desktop: Option<&str>) -> bool {
+        let Some(first) = current_desktop.and_then(|desktops| desktops.split(':').next()) else {
+            return false;
+        };
+        let first = first.to_ascii_lowercase();
+        first == "gnome" || first.starts_with("gnome-")
+    }
+
+    /// Which graphical prompter to use.
+    ///
+    /// Plasma and GNOME sessions keep their own prompters, so existing setups
+    /// do not change. Any other desktop gets the neutral prompter when one is
+    /// installed, and GNOME's (gcr) stays the last resort.
+    pub(crate) fn pick_graphical_prompter(
+        plasma: bool,
+        gnome: bool,
+        neutral: bool,
+    ) -> PrompterType {
+        if plasma {
+            PrompterType::Plasma
+        } else if gnome {
+            PrompterType::GNOME
+        } else if neutral {
+            PrompterType::Neutral
+        } else {
+            PrompterType::GNOME
+        }
     }
 
     pub(crate) fn new(

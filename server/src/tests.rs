@@ -7,7 +7,10 @@ use tokio_stream::StreamExt;
 use crate::gnome::mock_prompter::MockPrompterServiceGNOME;
 #[cfg(any(feature = "plasma_native_crypto", feature = "plasma_openssl_crypto"))]
 use crate::plasma::mock_prompter::MockPrompterServicePlasma;
-use crate::service::{PrompterType, Service};
+use crate::{
+    neutral::mock_prompter::MockPrompterServiceNeutral,
+    service::{PrompterType, Service},
+};
 
 pub(crate) async fn assert_next_signal<T>(
     stream: &mut (impl tokio_stream::Stream<Item = T> + Unpin),
@@ -43,6 +46,7 @@ struct MockPrompters {
     gnome: MockPrompterServiceGNOME,
     #[cfg(any(feature = "plasma_native_crypto", feature = "plasma_openssl_crypto"))]
     plasma: MockPrompterServicePlasma,
+    neutral: MockPrompterServiceNeutral,
 }
 
 impl MockPrompters {
@@ -63,11 +67,19 @@ impl MockPrompters {
                 .await?;
             prompter
         };
+        let neutral = {
+            let prompter = MockPrompterServiceNeutral::new();
+            conn.object_server()
+                .at("/org/oo7/Prompter", prompter.clone())
+                .await?;
+            prompter
+        };
         Ok(Self {
             #[cfg(any(feature = "gnome_native_crypto", feature = "gnome_openssl_crypto"))]
             gnome,
             #[cfg(any(feature = "plasma_native_crypto", feature = "plasma_openssl_crypto"))]
             plasma,
+            neutral,
         })
     }
 }
@@ -80,6 +92,7 @@ struct ServerSetup {
     mock_prompter: MockPrompterServiceGNOME,
     #[cfg(any(feature = "plasma_native_crypto", feature = "plasma_openssl_crypto"))]
     mock_prompter_plasma: MockPrompterServicePlasma,
+    mock_prompter_neutral: MockPrompterServiceNeutral,
     temp_dir: tempfile::TempDir,
 }
 
@@ -96,6 +109,7 @@ pub struct TestServiceSetup {
     pub(crate) mock_prompter: MockPrompterServiceGNOME,
     #[cfg(any(feature = "plasma_native_crypto", feature = "plasma_openssl_crypto"))]
     pub(crate) mock_prompter_plasma: MockPrompterServicePlasma,
+    pub(crate) mock_prompter_neutral: MockPrompterServiceNeutral,
     // Keep temp dir alive for duration of test
     temp_dir: tempfile::TempDir,
 }
@@ -138,6 +152,7 @@ impl TestServiceSetup {
             mock_prompter: prompters.gnome,
             #[cfg(any(feature = "plasma_native_crypto", feature = "plasma_openssl_crypto"))]
             mock_prompter_plasma: prompters.plasma,
+            mock_prompter_neutral: prompters.neutral,
             temp_dir,
         })
     }
@@ -170,6 +185,7 @@ impl TestServiceSetup {
             mock_prompter: s.mock_prompter,
             #[cfg(any(feature = "plasma_native_crypto", feature = "plasma_openssl_crypto"))]
             mock_prompter_plasma: s.mock_prompter_plasma,
+            mock_prompter_neutral: s.mock_prompter_neutral,
             temp_dir: s.temp_dir,
         })
     }
@@ -198,6 +214,7 @@ impl TestServiceSetup {
             mock_prompter: s.mock_prompter,
             #[cfg(any(feature = "plasma_native_crypto", feature = "plasma_openssl_crypto"))]
             mock_prompter_plasma: s.mock_prompter_plasma,
+            mock_prompter_neutral: s.mock_prompter_neutral,
             temp_dir: s.temp_dir,
         })
     }
@@ -238,6 +255,7 @@ impl TestServiceSetup {
             mock_prompter: s.mock_prompter,
             #[cfg(any(feature = "plasma_native_crypto", feature = "plasma_openssl_crypto"))]
             mock_prompter_plasma: s.mock_prompter_plasma,
+            mock_prompter_neutral: s.mock_prompter_neutral,
             temp_dir: s.temp_dir,
         })
     }
@@ -324,6 +342,7 @@ impl TestServiceSetup {
             mock_prompter: prompters.gnome,
             #[cfg(any(feature = "plasma_native_crypto", feature = "plasma_openssl_crypto"))]
             mock_prompter_plasma: prompters.plasma,
+            mock_prompter_neutral: prompters.neutral,
             temp_dir,
         })
     }
@@ -359,6 +378,7 @@ impl TestServiceSetup {
         self.mock_prompter.set_accept(accept).await;
         #[cfg(any(feature = "plasma_native_crypto", feature = "plasma_openssl_crypto"))]
         self.mock_prompter_plasma.set_accept(accept).await;
+        self.mock_prompter_neutral.set_accept(accept).await;
     }
 
     pub(crate) async fn set_password_queue(&self, passwords: Vec<oo7::Secret>) {
@@ -368,6 +388,9 @@ impl TestServiceSetup {
             .await;
         #[cfg(any(feature = "plasma_native_crypto", feature = "plasma_openssl_crypto"))]
         self.mock_prompter_plasma
+            .set_password_queue(passwords.clone())
+            .await;
+        self.mock_prompter_neutral
             .set_password_queue(passwords)
             .await;
     }

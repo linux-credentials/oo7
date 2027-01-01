@@ -153,6 +153,17 @@ async fn unlock_pending_v0_migration_plasma() -> Result<(), Box<dyn std::error::
     unlock_pending_v0_migration_impl(PrompterType::Plasma).await
 }
 
+#[cfg(any(
+    feature = "gnome_native_crypto",
+    feature = "gnome_openssl_crypto",
+    feature = "plasma_native_crypto",
+    feature = "plasma_openssl_crypto"
+))]
+#[tokio::test]
+async fn unlock_pending_v0_migration_neutral() -> Result<(), Box<dyn std::error::Error>> {
+    unlock_pending_v0_migration_impl(PrompterType::Neutral).await
+}
+
 async fn unlock_pending_v0_migration_impl(
     prompter_type: PrompterType,
 ) -> Result<(), Box<dyn std::error::Error>> {
@@ -357,6 +368,18 @@ async fn unlock_pending_v0_migration_wrong_password_retry_plasma()
     unlock_pending_v0_migration_wrong_password_retry_impl(PrompterType::Plasma).await
 }
 
+#[cfg(any(
+    feature = "gnome_native_crypto",
+    feature = "gnome_openssl_crypto",
+    feature = "plasma_native_crypto",
+    feature = "plasma_openssl_crypto"
+))]
+#[tokio::test]
+async fn unlock_pending_v0_migration_wrong_password_retry_neutral()
+-> Result<(), Box<dyn std::error::Error>> {
+    unlock_pending_v0_migration_wrong_password_retry_impl(PrompterType::Neutral).await
+}
+
 async fn unlock_pending_v0_migration_wrong_password_retry_impl(
     prompter_type: PrompterType,
 ) -> Result<(), Box<dyn std::error::Error>> {
@@ -446,6 +469,18 @@ async fn unlock_pending_v0_migration_wrong_password_dismissed_gnome()
 async fn unlock_pending_v0_migration_wrong_password_dismissed_plasma()
 -> Result<(), Box<dyn std::error::Error>> {
     unlock_pending_v0_migration_wrong_password_dismissed_impl(PrompterType::Plasma).await
+}
+
+#[cfg(any(
+    feature = "gnome_native_crypto",
+    feature = "gnome_openssl_crypto",
+    feature = "plasma_native_crypto",
+    feature = "plasma_openssl_crypto"
+))]
+#[tokio::test]
+async fn unlock_pending_v0_migration_wrong_password_dismissed_neutral()
+-> Result<(), Box<dyn std::error::Error>> {
+    unlock_pending_v0_migration_wrong_password_dismissed_impl(PrompterType::Neutral).await
 }
 
 async fn unlock_pending_v0_migration_wrong_password_dismissed_impl(
