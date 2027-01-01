@@ -250,3 +250,18 @@ async fn create_collection_empty_label() -> Result<(), Box<dyn std::error::Error
 
     Ok(())
 }
+
+#[tokio::test]
+async fn collections_file_is_private() -> Result<(), Box<dyn std::error::Error>> {
+    use std::os::unix::fs::PermissionsExt;
+
+    let setup =
+        TestServiceSetup::with_login_keyring(oo7::Secret::from("test-password-long-enough"))
+            .await?;
+    setup.collections[0].set_label("Personal").await?;
+
+    let metadata = tokio::fs::metadata(setup.server.collections_file()).await?;
+    assert_eq!(metadata.permissions().mode() & 0o777, 0o600);
+
+    Ok(())
+}

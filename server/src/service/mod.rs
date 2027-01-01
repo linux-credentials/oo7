@@ -21,19 +21,20 @@ use oo7::{
     },
     file::{Keyring, UnlockedKeyring},
 };
-use tokio::sync::Mutex;
+use tokio::{io::AsyncWriteExt, sync::Mutex};
 use zbus::{
     names::UniqueName,
     object_server::SignalEmitter,
     proxy::Defaults,
     wire::{ObjectPath, OwnedObjectPath, OwnedVariant, Variant},
 };
+use zgvariant::serialized::{Context, Data};
 
 #[cfg(any(feature = "plasma_native_crypto", feature = "plasma_openssl_crypto"))]
 use crate::plasma::prompter::in_plasma_environment;
 use crate::{
     collection::Collection,
-    error::custom_service_error,
+    error::{Error, custom_service_error},
     migration::PendingMigration,
     prompt::{Prompt, PromptAction, PromptRole},
     session::{PeerInfo, Session},
@@ -410,20 +411,22 @@ impl Service {
 
         let collections = self.collections.lock().await;
 
-        for (path, other_collection) in collections.iter() {
-            if *path == collection {
-                other_collection.set_alias(name).await;
+        // "/" removes the alias
+        if collection.as_str() != "/" {
+            let Some(target) = collections.get(&collection) else {
+                tracing::info!("Collection: {} does not exist.", collection);
 
-                tracing::info!("Collection: {} alias updated to {}.", collection, name);
-                return Ok(());
-            }
+                return Err(ServiceError::NoSuchObject(format!(
+                    "The collection: {collection} does not exist.",
+                )));
+            };
+            target.set_alias(name).await;
         }
+        tracing::info!("Alias {} updated to collection: {}.", name, collection);
 
-        tracing::info!("Collection: {} does not exist.", collection);
-
-        Err(ServiceError::NoSuchObject(format!(
-            "The collection: {collection} does not exist.",
-        )))
+        self.write_collections_file(&collections)
+            .await
+            .map_err(|err| custom_service_error(&format!("Failed to save alias: {err}")))
     }
 
     #[zbus(property, name = "Collections")]
@@ -647,7 +650,12 @@ impl Service {
     }
 
     pub async fn remove_collection(&self, path: &ObjectPath<'_>) {
-        self.collections.lock().await.remove(path);
+        let mut collections = self.collections.lock().await;
+        collections.remove(path);
+        if let Err(err) = self.write_collections_file(&collections).await {
+            tracing::warn!("Failed to remove label and alias of `{path}`: {err}");
+        }
+        drop(collections);
 
         if let Ok(signal_emitter) =
             self.signal_emitter(oo7::dbus::api::Service::PATH.as_deref().unwrap())
@@ -695,6 +703,84 @@ impl Service {
             .cloned()
     }
 
+    /// The keyring file has no field for the label and aliases of its
+    /// collection, so they are kept in this file, keyed by keyring name.
+    fn collections_file(&self) -> std::path::PathBuf {
+        self.data_dir.join("keyrings/v1/collections")
+    }
+
+    async fn read_collections_file(&self) -> HashMap<String, (String, Vec<String>)> {
+        let path = self.collections_file();
+        let bytes = match tokio::fs::read(&path).await {
+            Ok(bytes) => bytes,
+            Err(err) if err.kind() == std::io::ErrorKind::NotFound => return HashMap::new(),
+            Err(err) => {
+                tracing::warn!("Failed to read {}: {err}", path.display());
+                return HashMap::new();
+            }
+        };
+        let data = Data::new(&bytes, Context::new(zgvariant::LE, 0));
+        match data.deserialize() {
+            Ok((saved, _)) => saved,
+            Err(err) => {
+                tracing::warn!("Failed to parse {}: {err}", path.display());
+                HashMap::new()
+            }
+        }
+    }
+
+    /// Save the label and aliases of the collections stored on disk
+    pub(crate) async fn write_collections_file(
+        &self,
+        collections: &HashMap<OwnedObjectPath, Collection>,
+    ) -> Result<(), Error> {
+        let mut saved = HashMap::new();
+        for collection in collections.values() {
+            let on_disk = collection
+                .keyring
+                .read()
+                .await
+                .as_ref()
+                .and_then(|k| k.path())
+                .is_some();
+            if on_disk {
+                let alias = collection.alias().await;
+                let aliases = if alias.is_empty() {
+                    vec![]
+                } else {
+                    vec![alias]
+                };
+                saved.insert(
+                    collection.name().to_owned(),
+                    (collection.label().await, aliases),
+                );
+            }
+        }
+        let bytes = zgvariant::to_bytes(Context::new(zgvariant::LE, 0), &saved)
+            .map_err(std::io::Error::other)?;
+
+        let path = self.collections_file();
+        if let Some(parent) = path.parent() {
+            tokio::fs::DirBuilder::new()
+                .recursive(true)
+                .mode(0o700)
+                .create(parent)
+                .await?;
+        }
+        let tmp_path = path.with_extension("tmp");
+        let mut file = tokio::fs::OpenOptions::new()
+            .write(true)
+            .create(true)
+            .truncate(true)
+            .mode(0o600)
+            .open(&tmp_path)
+            .await?;
+        file.write_all(&bytes).await?;
+        file.sync_all().await?;
+        tokio::fs::rename(&tmp_path, &path).await?;
+        Ok(())
+    }
+
     /// Build a new collection with a unique label/alias, register it on the
     /// object server, insert it into the collections map, and emit D-Bus
     /// signals.
@@ -718,10 +804,12 @@ impl Service {
             .await?;
         collection.serve_alias_path(&unique_alias).await;
 
-        self.collections
-            .lock()
-            .await
-            .insert(collection_path.clone(), collection.clone());
+        let mut collections = self.collections.lock().await;
+        collections.insert(collection_path.clone(), collection.clone());
+        if let Err(err) = self.write_collections_file(&collections).await {
+            tracing::warn!("Failed to save label and alias of `{collection_path}`: {err}");
+        }
+        drop(collections);
 
         let service_path = oo7::dbus::api::Service::PATH.as_ref().unwrap();
         let signal_emitter = self.signal_emitter(service_path)?;

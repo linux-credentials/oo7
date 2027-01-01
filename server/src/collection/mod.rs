@@ -403,6 +403,14 @@ impl Collection {
             *guard = label.to_owned();
             old
         };
+
+        let collections = self.service.collections.lock().await;
+        self.service
+            .write_collections_file(&collections)
+            .await
+            .map_err(|err| custom_service_error(&format!("Failed to save label: {err}")))?;
+        drop(collections);
+
         tracing::info!(
             "Collection `{}` label changed from \"{}\" to \"{}\".",
             self.path,
@@ -560,6 +568,10 @@ impl Collection {
         if serves_self {
             let _ = object_server.remove::<Collection, _>(&path).await;
         }
+    }
+
+    pub async fn restore_label(&self, label: &str) {
+        *self.label.lock().await = label.to_owned();
     }
 
     pub async fn alias(&self) -> String {
